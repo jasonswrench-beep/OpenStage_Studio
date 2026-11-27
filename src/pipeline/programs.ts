@@ -1,7 +1,7 @@
 // The programs Studio knows how to start in demo mode. Each entry says how to launch it with the demo flag and how to
 // find its window. A program joins this list once it includes the demo-mode hook (docs/demo-hook.md).
 
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { readStudioSettings, studioExe, workspace as studioWorkspace } from "../paths.ts";
@@ -546,6 +546,21 @@ export const PROGRAMS: ProgramEntry[] = [
       const workspace = resolve(studioWorkspace(), "work", "demo-workspace", "openstage-capture");
       rmSync(workspace, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
       mkdirSync(workspace, { recursive: true });
+      // The built-in AI model (about 2.7 GB) is not downloaded again for every take: when a copy is kept in work/demo-models (the
+      // course's AI videos, with Jason's yes of 2026-11-27), its files are hard-linked into the take's data folder, so the take starts
+      // with the model Ready. Deleting the model in a take removes only the link, and the clean-up above only the links.
+      const models = resolve(studioWorkspace(), "work", "demo-models", "openstage-capture", "models");
+      if (existsSync(models)) {
+        const into = join(workspace, "data", "models");
+        mkdirSync(into, { recursive: true });
+        for (const file of readdirSync(models)) {
+          try {
+            linkSync(join(models, file), join(into, file));
+          } catch {
+            copyFileSync(join(models, file), join(into, file));
+          }
+        }
+      }
       return { exe, args: ["--demo-hook", endpoint, "--demo-token", token, "--demo-workspace", workspace, "--monitor", String(monitor)] };
     },
     windowTitle: "OpenExplainer (demo mode)",
