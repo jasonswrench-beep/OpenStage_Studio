@@ -94,7 +94,8 @@ Kitten ONNX files contain unseeded random steps, and whether the Rust front end 
   `%LOCALAPPDATA%\openstage-cuda-trial\bin`, else Windows' usual places. With ort's `cuda` and `copy-dylibs` features the
   build downloads ONNX Runtime's CUDA build (89 MB, from the same place as before; it carries DirectML too) and puts
   `onnxruntime_providers_cuda.dll` and `onnxruntime_providers_shared.dll` beside the helper. Without them, or without NVIDIA's
-  files, CUDA is simply not taken. The installer carries none of them (Jason, 2026-11-27).
+  files, CUDA is simply not taken. The installer carries none of them (Jason, 2026-11-27); NVIDIA's files come only in
+  the GPU Voice Pack (below).
 - Measured on 2026-11-26 (RTX 3050, eight course lines, against the processor): CUDA, with full 32-bit sums (TF32 off) and
   deterministic kernels, gives every line the same length to the sample, the same loudness (within 0.01 dB), the same pitch
   (median difference 0 cents) and a spectrum within 0.06 dB in every band (log-spectral distance about 0.5 dB, where the
@@ -112,6 +113,42 @@ Kitten ONNX files contain unseeded random steps, and whether the Rust front end 
   voice there. Before this, a card that did not take the voice used up ONNX Runtime's one environment, so the processor
   could not load after it ("only one environment is allowed per process") and an install narrated nothing while the
   computer was busy; the environment is now made once and kept.
+
+## The GPU Voice Pack (2026-11-28)
+
+The plan for both suites (Jason, 2026-11-28): one optional **GPU Voice Pack** installer holds NVIDIA's CUDA and cuDNN files
+for every app; no app's main installer carries them, and every app still works on the processor. People get it from
+Prism Hub or OpenStage Hub, which show it as an optional download on a computer with an NVIDIA card. It installs to
+`%ProgramData%\GPU Voice Pack` and writes `version.json` there. PrismQDA builds the pack (only files NVIDIA's licence lists
+as redistributable, with NVIDIA's licence notice); Studio does not build it and carries none of its files.
+
+- **Studio's installer carries no NVIDIA file**, checked on 2026-11-28 in the setups of 1.0.0 (the published file, by its
+  SHA-256) and 0.1.0 alpha 1: their only DLLs are the installer's own NSIS plugins. `Build Installer.bat` now stops if
+  one is ever there (`nvidiaFiles` in `tools/build-installer.mjs`), and a test keeps NVIDIA files and ONNX Runtime's CUDA
+  provider out of the installer's settings.
+- **What Studio expects of the pack**: NVIDIA's DLLs in `%ProgramData%\GPU Voice Pack\bin`, and `version.json` holding
+  `{"version": "<release>"}`, written last, as the hubs' own rules say (OpenStage Hub, `docs/how-it-works.md`, "Add-ons").
+- **Trusted only when kept**: the folder, `version.json`, `bin` and every file in `bin` must be owned by this person,
+  SYSTEM or the Administrators, with no permission that lets anyone else change them or add to them, and none of them may
+  be a link or a junction (`studio-helper/src/gpu_pack.rs`, the same test the hubs use). Any account can make folders
+  under `%ProgramData%`, so a folder that fails could hold a DLL planted by another account; it is never put on the
+  voice's search path, and the voice's note says why if CUDA then fails.
+- **The voice**: on a busy computer it tries CUDA, then DirectML, then the processor, as before. CUDA looks for NVIDIA's
+  files in `OPENSTAGE_CUDA_DIR` (development), then the pack's `bin` when it is trusted, then
+  `%LOCALAPPDATA%\openstage-cuda-trial\bin` (the development computer's trial copy), then Windows' usual places.
+- **The note**: at start, `studio-helper gpu-pack` asks DXGI for the graphics adapters' vendor numbers (NVIDIA is 10DE;
+  nothing about the computer leaves it) and checks the pack. With an NVIDIA card and no pack in use (none, or one that is
+  refused), the window shows "For faster voices, install the GPU Voice Pack from the Hub." once on this computer, read out
+  through the status line, with a Dismiss button that puts the focus on the page's heading. It is recorded as shown
+  (`gpuPackNoteShown` in `studio.json`, or `local-settings.json` in the repository) when it is shown, so it never comes
+  again.
+- **Not yet decided: ONNX Runtime's CUDA provider.** CUDA in Studio also needs `onnxruntime_providers_cuda.dll` (94 MB) and
+  `onnxruntime_providers_shared.dll` (11 KB) beside the helper. They are ONNX Runtime's (MIT), not NVIDIA's, and must be
+  the very ONNX Runtime version the helper is built with. Studio's installer carries neither, so an installed Studio with
+  the pack still goes to DirectML on a busy computer until this is decided (TESTING-TODO.md).
+
+## The front end
+
 - The fallback no longer spells out what it does not know. Letters and digits written together are said piece by piece
   (F6 "F six", F10 "F ten", P07 and INT-01 "zero seven" and "zero one", H.264 "H two six four", Shift+F6 "Shift plus F
   six"); a known word with an ending comes before splitting (copied is copy with -ed, not "co pied"); and a name is sounded

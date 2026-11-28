@@ -3,6 +3,25 @@
 Things the build sessions cannot try themselves: a person's eyes and ears, real recordings, a screen reader, a hosted AI
 key's cost, and decisions. Newest round first. Tick or delete an item once done.
 
+## The GPU Voice Pack, 2026-11-28
+
+Built: Studio checks `%ProgramData%\GPU Voice Pack` at start, shows the one-time note on a computer with an NVIDIA card and
+no pack in use, and the voice uses the pack's `bin` when the folder is kept to this person and the system
+(docs/voice-models.md). The installer carries no NVIDIA file, and its build now stops if one is ever there.
+
+- [ ] **Decide: where does ONNX Runtime's CUDA provider come from?** CUDA in Studio needs `onnxruntime_providers_cuda.dll`
+      (94 MB) and `onnxruntime_providers_shared.dll` beside the helper, besides NVIDIA's files. They are ONNX Runtime's
+      (MIT, not NVIDIA's) and must match the ONNX Runtime the helper is built with. Without them an installed Studio with
+      the pack still uses DirectML when the computer is busy. Choices: (a) Studio's installer carries them (the setup grows
+      from about 42 MB to about 80 MB); (b) Studio downloads them on request, pinned and checked like the voice; (c) the
+      pack carries them, which ties every app of both suites to one ONNX Runtime version.
+- [ ] **Confirm the pack's layout with PrismQDA's build:** NVIDIA's DLLs in `bin`, and `version.json` written last with
+      `{"version": "..."}`. Studio looks only there.
+- [ ] With the pack installed from a hub: Studio shows no note, and on a busy computer the voice event names "the graphics
+      card (CUDA)" (once the provider question is settled).
+- [ ] With a screen reader: on first start on a computer with an NVIDIA card and no pack, the note is read out once; Tab
+      reaches its Dismiss button; Dismiss puts the focus on the page's heading; the note does not come on the next start.
+
 ## The voice on the graphics card, 2026-11-26
 
 - [x] **Listen: CUDA against the processor, and DirectML.** Three course lines, each made three ways, are in

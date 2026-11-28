@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 // @ts-expect-error The build tool is plain JavaScript.
-import { folderFlags, missingFrom, namingUserFolder, NEEDED, webviewMode } from "../tools/build-installer.mjs";
+import { folderFlags, missingFrom, namingUserFolder, NEEDED, nvidiaFiles, webviewMode } from "../tools/build-installer.mjs";
 // @ts-expect-error The staging tool is plain JavaScript.
 import { resourceMap } from "../tools/stage-app.mjs";
 
@@ -34,6 +34,21 @@ test("a file naming the user folder is found, in either slash, either case, as t
     assert.deepEqual(named, ["back", "fwd", "wide", "escaped"]);
   } finally {
     rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("NVIDIA's files are caught in a setup, and Studio's own and Windows' are not", () => {
+  const theirs = ["x\\cudart64_13.dll", "x\\bin\\cublasLt64_13.dll", "x/cufft64_12.dll", "x\\cudnn_ops64_9.dll", "x\\cudnn64_9.dll", "x\\nvinfer_10.dll", "x\\nvrtc64_130_0.dll", "x\\NVIDIA-notes.exe"];
+  const ours = ["x\\studio-helper.exe", "x\\openstage-studio.exe", "x\\DirectML.dll", "x\\$PLUGINSDIR\\System.dll", "x\\node\\node.exe", "x\\third-party\\onnxruntime\\LICENSE.txt", "x\\cuda-notes.txt"];
+  assert.deepEqual(nvidiaFiles([...theirs, ...ours]), theirs);
+});
+
+test("Studio's installer settings carry no NVIDIA file and no CUDA provider", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["src-tauri/tauri.conf.json", "src-tauri/tauri.installer.json"]) {
+    const places = Object.keys(JSON.parse(readFileSync(join(ROOT, f), "utf8")).bundle?.resources ?? {});
+    assert.deepEqual(nvidiaFiles(places), [], f);
+    assert.ok(!places.some((p) => /onnxruntime_providers_(cuda|tensorrt)/i.test(p)), f);
   }
 });
 

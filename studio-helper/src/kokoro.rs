@@ -4,7 +4,8 @@
 //! * The model (Apache-2.0) is the ONNX build of Kokoro-82M 1.0, pinned to one revision and checked by its SHA-256 when it
 //!   is downloaded (`tools/kokoro-model.json`). It runs with ONNX Runtime (MIT), offline: on the processor while the
 //!   computer is quiet, and on the graphics card while other work is running: through CUDA when NVIDIA's CUDA runtime
-//!   and cuDNN are on the computer (they are not part of Studio), else through DirectML, which comes with Windows. CUDA
+//!   and cuDNN are on the computer (from the optional GPU Voice Pack, never Studio's installer; gpu_pack.rs), else
+//!   through DirectML, which comes with Windows. CUDA
 //!   gives the processor's voice; DirectML's is a little softer. See [`open_session`] and docs/voice-models.md.
 //! * Words become sounds through misaki-rs (MIT), a Rust port of Kokoro's own dictionary front end, built without its
 //!   GPL fallback. Words that are not in its dictionary go through [`WordFallback`] below, which is ours: it says letters
@@ -241,10 +242,13 @@ fn session_on(model: &Path, device: Device) -> Result<Session, String> {
     let builder = builder.with_inter_threads(1).map_err(|e| e.to_string())?;
     let mut builder = match device {
         Device::Cuda => {
-            cuda_libraries();
+            let refused = cuda_libraries();
             let b = builder.with_deterministic_compute(true).map_err(|e| e.to_string())?;
             let cuda = ort::ep::CUDA::default().with_tf32(false).with_conv_algorithm_search(ort::ep::cuda::ConvAlgorithmSearch::Default);
-            b.with_execution_providers([cuda.build().error_on_failure()]).map_err(|e| e.to_string())?
+            b.with_execution_providers([cuda.build().error_on_failure()]).map_err(|e| match &refused {
+                Some(why) => format!("{e} ({why})"),
+                None => e.to_string(),
+            })?
         }
         Device::DirectMl => {
             let b = builder.with_memory_pattern(false).map_err(|e| e.to_string())?;
@@ -270,12 +274,29 @@ fn environment() -> Result<&'static ort::environment::Environment, String> {
     Ok(ENV.get_or_init(|| env))
 }
 
-/// Where the CUDA runtime and cuDNN are looked for besides Windows' usual places: OPENSTAGE_CUDA_DIR, else
-/// %LOCALAPPDATA%\openstage-cuda-trial\bin. They are NVIDIA's, under NVIDIA's licences, and not part of Studio.
-fn cuda_libraries() {
-    let dir = std::env::var_os("OPENSTAGE_CUDA_DIR")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("openstage-cuda-trial").join("bin")));
+/// Where the CUDA runtime and cuDNN are looked for besides Windows' usual places: OPENSTAGE_CUDA_DIR (development), else
+/// the GPU Voice Pack's `bin` folder when it is installed and kept to this person and the system (gpu_pack.rs), else
+/// %LOCALAPPDATA%\openstage-cuda-trial\bin (the development computer's trial copy). They are NVIDIA's, under NVIDIA's
+/// licences, and never part of Studio's installer. Says why, when a pack is there but was not used.
+fn cuda_libraries() -> Option<String> {
+    let (dir, refused) = cuda_folder();
+    put_on_path(dir);
+    refused
+}
+
+fn cuda_folder() -> (Option<PathBuf>, Option<String>) {
+    if let Some(dir) = std::env::var_os("OPENSTAGE_CUDA_DIR").filter(|v| !v.is_empty()) {
+        return (Some(PathBuf::from(dir)), None);
+    }
+    let refused = match crate::gpu_pack::pack() {
+        crate::gpu_pack::Pack::Installed { bin, .. } => return (Some(bin), None),
+        crate::gpu_pack::Pack::Refused(why) => Some(why),
+        crate::gpu_pack::Pack::Missing => None,
+    };
+    (std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("openstage-cuda-trial").join("bin")), refused)
+}
+
+fn put_on_path(dir: Option<PathBuf>) {
     if let Some(dir) = dir.filter(|d| d.is_dir()) {
         let path = std::env::var_os("PATH").unwrap_or_default();
         if !std::env::split_paths(&path).any(|p| p == dir) {

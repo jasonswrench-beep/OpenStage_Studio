@@ -162,7 +162,9 @@ Confirmed by Jason:
 
 1. **Default voice: Kokoro-82M, run natively in the helper** (2026-11-14). Downloaded once with `Get Voice.bat`
    (340 MB, every file checked), then offline. Voice `af_heart` by default; the Windows voices remain as a second engine.
-   Details and the licence audit: `docs/voice-models.md`.
+   Details and the licence audit: `docs/voice-models.md`. NVIDIA's CUDA and cuDNN files come only in the optional GPU
+   Voice Pack (made in PrismQDA's repository, offered by the hubs), never in Studio's installer; Studio checks the pack's
+   folder before it uses it and shows a one-time note when an NVIDIA card has no pack (2026-11-28, same document).
 2. **First product: OpenStage Author** (2026-11-14).
 3. **Still pictures, not a live recording** (2026-11-14). The take saves a still picture after each change, and the
    video's timing comes from the narration. A program's own animations are not shown; changes appear as cuts.

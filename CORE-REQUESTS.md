@@ -58,6 +58,16 @@ again by name and role, in the program itself, and then uses the program's stabl
 line, when Windows gives one, would make that more reliable for programs whose names change with the language or the
 content (a list item named after a document). Optional, a minor version.
 
+### S6. The GPU Voice Pack check, shared by the apps that use it (2026-11-28)
+
+PrismQDA, Prism Transcribe, OpenStage Studio and OpenStage Author each look for the GPU Voice Pack in
+`%ProgramData%\GPU Voice Pack` and must trust it only when it is kept to the person, SYSTEM and the Administrators (any
+account can make folders there and plant a DLL). Studio has its own copy for now (`studio-helper/src/gpu_pack.rs`: the
+NVIDIA card question through DXGI, the folder's permissions, `version.json`, links refused, every file in `bin` checked),
+because the pack and its note were asked for before the core had it. When the core offers one crate for this, Studio moves
+to it and removes its copy. What Studio needs from it: the pack's state (installed with its version and DLL folder,
+missing, or refused with a reason in words), whether the computer has an NVIDIA card, and the same rules the hubs use.
+
 ### S5. C1: a caption track's contents (Studio list item 2, later)
 
 Studio makes captions from the script, not from speech. When C1 defines `tracks.captions`, Studio will be able to hand a

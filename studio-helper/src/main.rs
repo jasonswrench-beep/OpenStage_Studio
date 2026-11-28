@@ -18,6 +18,7 @@
 //! * `uia`: the accessibility driver: find and work a window's controls as a screen reader does.
 //! * `slides --plan <file>`: draw a lecture's slides as still pictures.
 //! * `recording --project <folder>`: what a recording in the shared capture format holds (its takes and their logs).
+//! * `gpu-pack`: whether the computer has an NVIDIA card, and whether the GPU Voice Pack is installed and safe to use.
 //! * `protect` and `unprotect`: keep a person's AI key unreadable on disk (the words come and go on standard input and output).
 //!
 //! The capture engine (Windows Graphics Capture, the MP4 writer, the drawing on frames) and the capture format's reader are
@@ -27,6 +28,7 @@ mod assemble;
 mod awake;
 mod brand;
 mod compare;
+mod gpu_pack;
 mod kokoro;
 mod ocr;
 mod pointer;
@@ -76,6 +78,7 @@ fn main() -> ExitCode {
         "card" => assemble::card_preview(&args),
         "recording" => recording::run(&args),
         "slides" => slides::run(&args),
+        "gpu-pack" => gpu_pack::run(),
         "protect" => secret::protect(),
         "unprotect" => secret::unprotect(),
         other => Err(format!("\"{other}\" is not something this helper does. Use windows, take, voices, speak, assemble, compare, ocr or thumbnail.")),

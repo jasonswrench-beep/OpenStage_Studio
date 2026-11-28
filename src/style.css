@@ -30,6 +30,9 @@ button[aria-pressed="true"] { background: var(--navy); color: #fff; border-color
 button[aria-pressed="true"]::before { content: "✓ "; }
 button.off { opacity: 0.55; cursor: not-allowed; }
 input[type="text"] { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); }
+.notice.on { display: flex; align-items: center; gap: 12px; padding: 8px 20px; background: var(--paper); border-bottom: 1px solid var(--line); }
+.notice p { margin: 0; flex: 1; }
+.notice-mark { font-weight: 700; }
 .status { margin: 0; padding: 6px 20px; min-height: 1.5em; background: var(--paper); border-bottom: 1px solid var(--line); }
 main { padding: 20px; }
 main.two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }

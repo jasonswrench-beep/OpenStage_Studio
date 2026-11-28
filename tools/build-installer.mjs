@@ -100,6 +100,15 @@ export function webviewMode(script) {
   return found ? found[1] : null;
 }
 
+/**
+ * NVIDIA's own files (the CUDA runtime and its libraries, cuDNN, TensorRT, anything named for NVIDIA) among `files`. Studio's
+ * installer carries none: they come only in the optional GPU Voice Pack, from the hubs (studio-helper/src/gpu_pack.rs).
+ */
+export function nvidiaFiles(files) {
+  const theirs = /^(cudart|cublas|cublaslt|cufft|cufftw|curand|cusparse|cusolver|cusolvermg|nvblas|nvrtc|nvjitlink|nvinfer|nvonnxparser|nppc|nvjpeg|cudnn|nvidia)[\w.-]*\.(dll|exe|sys|lib)$/i;
+  return files.filter((f) => theirs.test(f.split(/[\\/]/).pop()));
+}
+
 /** The files of `needed` missing from an unpacked setup (NSIS keeps the install folder's layout). */
 export function missingFrom(folder, needed = NEEDED) {
   return needed.filter((p) => !existsSync(join(folder, ...p.split("/"))));
@@ -170,6 +179,9 @@ function checkSetup(setup, sign) {
     const named = namingUserFolder(inside);
     if (named.length > 0) fail(`these files in the setup name this computer's user folder: ${named.map((f) => relative(work, f)).join(", ")}`);
     say(`  ${inside.length} files in the setup; none names this computer's user folder`);
+    const nvidia = nvidiaFiles(inside);
+    if (nvidia.length > 0) fail(`these NVIDIA files are in the setup, which must carry none (they belong in the GPU Voice Pack): ${nvidia.map((f) => relative(work, f)).join(", ")}`);
+    say("  no NVIDIA file is in the setup (CUDA and cuDNN come only in the GPU Voice Pack)");
     if (!sign) return;
     const programs = inside.filter((f) => PROGRAM.test(f));
     const theirs = programs.filter((f) => MAKERS_FILES.has(f.split(/[\\/]/).pop().toLowerCase()));

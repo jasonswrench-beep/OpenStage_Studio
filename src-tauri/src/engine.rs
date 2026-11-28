@@ -18,7 +18,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 const JOBS: &[&str] = &[
     "status", "library", "make-video", "import-recording", "write-lecture", "lecture-info", "approve-lecture", "make-lecture", "get-voice", "get-ai", "set-ai", "test-ai", "plan-series", "series-plan",
     "series-choose", "write-series", "rehearse-series", "queue", "release-check", "export", "set-connector",
-    "connector-lines", "set-settings", "start-blocklist",
+    "connector-lines", "set-settings", "start-blocklist", "gpu-pack",
 ];
 
 #[derive(Default)]

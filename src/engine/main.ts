@@ -328,6 +328,22 @@ const jobs: Record<string, (a: Args) => Promise<unknown>> = {
     return connectLines();
   },
 
+  /**
+   * Whether this computer has an NVIDIA card and the GPU Voice Pack is in use, and the one-time note to show at start, if
+   * any. A note returned here is recorded as shown, so it never comes again on this computer.
+   */
+  async "gpu-pack"() {
+    const { readStudioSettings, writeStudioSettings, studioSettingsFile, installed, appRoot, helperExe } = await import("../paths.ts");
+    const { askGpuPack, gpuPackNote } = await import("../narration/gpu-pack.ts");
+    const state = existsSync(helperExe()) ? await askGpuPack(helperExe()) : { nvidia: false, pack: { state: "missing" as const } };
+    // Run from the repository, this computer's settings are in local-settings.json (as for set-settings).
+    const file = installed() ? studioSettingsFile() : join(appRoot(), "local-settings.json");
+    const s = readStudioSettings(file);
+    const note = gpuPackNote(state, s.gpuPackNoteShown === true);
+    if (note) writeStudioSettings({ ...s, gpuPackNoteShown: true }, file);
+    return { ...state, note };
+  },
+
   /** Studio's settings on this computer: the workspace, the take screen, OpenStage Author's program. */
   async "set-settings"(a) {
     const { readStudioSettings, writeStudioSettings, studioSettingsFile, workspace, installed, appRoot } = await import("../paths.ts");

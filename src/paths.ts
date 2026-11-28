@@ -28,6 +28,8 @@ export interface StudioSettings {
   monitor?: number;
   /** Where OpenStage Author's program is, if not in its usual place. */
   authorExe?: string;
+  /** Whether the one-time note about the GPU Voice Pack has been shown on this computer (src/narration/gpu-pack.ts). */
+  gpuPackNoteShown?: boolean;
 }
 
 export function studioSettingsFile(env: NodeJS.ProcessEnv = process.env): string {
