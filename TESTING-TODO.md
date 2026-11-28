@@ -17,6 +17,11 @@ no pack in use, and the voice uses the pack's `bin` when the folder is kept to t
       pack carries them, which ties every app of both suites to one ONNX Runtime version.
 - [ ] **Confirm the pack's layout with PrismQDA's build:** NVIDIA's DLLs in `bin`, and `version.json` written last with
       `{"version": "..."}`. Studio looks only there.
+- [ ] **Security recheck follow-ups** (C:\Dev\SecurityReview, 2026-11-28): with the pack installed and the CUDA provider
+      beside the helper, watch a CUDA voice run in Process Monitor for any NVIDIA DLL looked for outside the pack's `bin`
+      (such as `nvrtc64_*.dll`); and make sure the pack's installer never adds `bin` to PATH. Loading only from `bin`
+      (`SetDefaultDllDirectories` with `AddDllDirectory`) would also stop a computer-wide CUDA install being used: your
+      call.
 - [ ] With the pack installed from a hub: Studio shows no note, and on a busy computer the voice event names "the graphics
       card (CUDA)" (once the provider question is settled).
 - [ ] With a screen reader: on first start on a computer with an NVIDIA card and no pack, the note is read out once; Tab

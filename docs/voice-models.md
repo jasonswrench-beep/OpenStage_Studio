@@ -130,9 +130,18 @@ as redistributable, with NVIDIA's licence notice); Studio does not build it and 
   `{"version": "<release>"}`, written last, as the hubs' own rules say (OpenStage Hub, `docs/how-it-works.md`, "Add-ons").
 - **Trusted only when kept**: the folder, `version.json`, `bin` and every file in `bin` must be owned by this person,
   SYSTEM or the Administrators, with no permission that lets anyone else change them or add to them, and none of them may
-  be a link or a junction (`studio-helper/src/gpu_pack.rs`, the same test the hubs use). Any account can make folders
-  under `%ProgramData%`, so a folder that fails could hold a DLL planted by another account; it is never put on the
-  voice's search path, and the voice's note says why if CUDA then fails.
+  be a link or a junction (`studio-helper/src/gpu_pack.rs`, the hubs' test plus the link test). Any account can make
+  folders under `%ProgramData%`, so a folder that fails could hold a DLL planted by another account; it is never put on
+  the voice's search path, and the voice's note says why if CUDA then fails.
+- **One handle, top folder first** (security recheck of 2026-11-28, G1). Each path is opened once without following
+  links; the handle's own attributes say whether it is a link, and its owner and permissions are read from that same
+  handle. Looking them up by name followed a junction, so another account could have swapped one in between the link
+  test and the permission test. The top folder is checked before anything is read through it; once a real folder is
+  found kept, no other account can turn it into a link or rename it (Users have no DELETE on it and no delete-child on
+  `%ProgramData%`).
+- **What the person is told** (G2). A pack folder made by another account, or open to one, cannot be fixed from the
+  Hub, because the pack's installer refuses such a folder: the note says an administrator has to delete it. When only
+  something inside the person's own folder is open to another account, it says to install the pack again.
 - **The voice**: on a busy computer it tries CUDA, then DirectML, then the processor, as before. CUDA looks for NVIDIA's
   files in `OPENSTAGE_CUDA_DIR` (development), then the pack's `bin` when it is trusted, then
   `%LOCALAPPDATA%\openstage-cuda-trial\bin` (the development computer's trial copy), then Windows' usual places.

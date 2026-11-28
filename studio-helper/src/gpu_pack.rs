@@ -56,20 +56,32 @@ pub fn pack() -> Pack {
 
 /// The pack's folder checked: present, its version.json readable, and everything kept (by `kept`, Windows' permissions in
 /// use; a stand-in in tests).
+///
+/// The folder itself is checked first, before anything is read through it. `kept_to_me_or_system` reads a path's owner
+/// and permissions on the very handle it tests for a link, so a junction swapped in after the link test cannot pass for a
+/// kept folder; and once a real folder is found kept, no other account can turn it into a link or rename it (that needs
+/// DELETE on it or delete-child on %ProgramData%, which ordinary accounts do not have). Everything below it is then
+/// fixed to the accounts it is kept to.
 pub fn check_folder(folder: &Path, kept: &dyn Fn(&Path) -> bool) -> Pack {
     let Ok(meta) = std::fs::symlink_metadata(folder) else { return Pack::Missing };
-    if is_link(&meta) {
-        return Pack::Refused(format!("{} is a link to another place, so it is not used.", folder.display()));
-    }
-    if !meta.is_dir() {
+    if !meta.is_dir() && !is_link(&meta) {
         return Pack::Missing;
+    }
+    // Made by another account, or open to one, or a link: the pack's installer refuses such a folder too, so only an
+    // administrator removing it lets the pack be installed.
+    if is_link(&meta) || !kept(folder) {
+        return Pack::Refused(format!(
+            "{} was made by another account on this computer, or another account can change it, so it is not used. An administrator has to delete that folder before the GPU Voice Pack can be installed from the Hub.",
+            folder.display()
+        ));
     }
     let file = folder.join("version.json");
     if !file.exists() {
         return Pack::Missing;
     }
-    let shared = || Pack::Refused(format!("{} can be changed by another account on this computer, so it is not used. Reinstall the GPU Voice Pack from the Hub.", folder.display()));
-    if !kept(folder) || !plain_and_kept(&file, kept) {
+    // Something inside the person's own folder is open to another account: installing the pack again replaces it.
+    let shared = || Pack::Refused(format!("Part of {} can be changed by another account on this computer, so it is not used. Install the GPU Voice Pack again from the Hub; if that does not help, an administrator has to delete that folder.", folder.display()));
+    if !plain_and_kept(&file, kept) {
         return shared();
     }
     let Some(version) = read_version_file(&file) else {
@@ -185,12 +197,49 @@ const CHANGE_RIGHTS: u32 = 0x0002 | 0x0004 | 0x0010 | 0x0040 | 0x0100 | 0x0001_0
 /// of them owns it, and its permissions let no one else change it or add to it. A permission that applies only to things
 /// made inside it later (inherit-only, such as CREATOR OWNER's) is not counted. Any other kind of allowing permission, or no
 /// permission list at all (anyone may change it), is refused, and so is anything Windows will not answer about.
+///
+/// A link or junction is refused too, and the test is made on one handle opened without following links: the handle's
+/// own attributes say whether it is a link, and its owner and permissions are read from that same handle. Looking them up
+/// by name instead would follow a junction, so another account could swap one in between the two looks.
 #[cfg(windows)]
 pub fn kept_to_me_or_system(path: &Path) -> bool {
-    use std::ffi::c_void;
     use windows::core::HSTRING;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::Storage::FileSystem::{
+        CreateFileW, GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+        FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+    };
+    // Only what the test needs: the permissions (READ_CONTROL) and the attributes (FILE_READ_ATTRIBUTES).
+    const READ_CONTROL: u32 = 0x0002_0000;
+    const FILE_READ_ATTRIBUTES: u32 = 0x0080;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+    // SAFETY: a handle of our own, closed on every path; the attributes buffer is our own.
+    unsafe {
+        let Ok(handle) = CreateFileW(
+            &HSTRING::from(path.as_os_str()),
+            READ_CONTROL | FILE_READ_ATTRIBUTES,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            None,
+            OPEN_EXISTING,
+            FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS,
+            None,
+        ) else {
+            return false;
+        };
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        let plain = GetFileInformationByHandle(handle, &mut info).is_ok() && info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT == 0;
+        let kept = plain && handle_kept(handle);
+        let _ = CloseHandle(handle);
+        kept
+    }
+}
+
+/// The owner and permission test of [`kept_to_me_or_system`], on an open handle.
+#[cfg(windows)]
+fn handle_kept(handle: windows::Win32::Foundation::HANDLE) -> bool {
+    use std::ffi::c_void;
     use windows::Win32::Foundation::{CloseHandle, LocalFree, HANDLE, HLOCAL};
-    use windows::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
+    use windows::Win32::Security::Authorization::{GetSecurityInfo, SE_FILE_OBJECT};
     use windows::Win32::Security::*;
     use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
     // SAFETY: every buffer is our own and sized as Windows asks; the security descriptor is given back once read.
@@ -214,9 +263,8 @@ pub fn kept_to_me_or_system(path: &Path) -> bool {
         let mut owner = PSID::default();
         let mut dacl: *mut ACL = std::ptr::null_mut();
         let mut descriptor = PSECURITY_DESCRIPTOR::default();
-        let name = HSTRING::from(path.as_os_str());
         let wanted = OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION;
-        if GetNamedSecurityInfoW(&name, SE_FILE_OBJECT, wanted, Some(&mut owner), None, Some(&mut dacl), None, &mut descriptor).is_err() {
+        if GetSecurityInfo(handle, SE_FILE_OBJECT, wanted, Some(&mut owner), None, Some(&mut dacl), None, Some(&mut descriptor)).is_err() {
             return false;
         }
         let mut kept = !owner.is_invalid() && trusted(owner) && !dacl.is_null();
@@ -313,9 +361,16 @@ mod tests {
         let planted = d.join("bin").join("cudnn64_9.dll");
         std::fs::write(&planted, b"x").unwrap();
         let all_but_planted = |p: &Path| p != planted;
-        assert!(matches!(check_folder(&d, &all_but_planted), Pack::Refused(w) if w.contains("another account")));
+        // Inside the person's own folder: installing again replaces it.
+        assert!(matches!(check_folder(&d, &all_but_planted), Pack::Refused(w) if w.contains("another account") && w.contains("Install the GPU Voice Pack again")));
+        // The folder itself made by, or open to, another account: the pack's installer refuses it too, so an
+        // administrator has to delete it; installing again is not offered.
         let not_folder = |p: &Path| p != d;
-        assert!(matches!(check_folder(&d, &not_folder), Pack::Refused(_)));
+        assert!(matches!(check_folder(&d, &not_folder), Pack::Refused(w) if w.contains("administrator has to delete") && !w.contains("again")));
+        // An untrusted folder is refused even before it holds a version.json (it is checked before anything is read through it).
+        let empty = folder("empty");
+        assert!(matches!(check_folder(&empty, &|_: &Path| false), Pack::Refused(_)));
+        let _ = std::fs::remove_dir_all(&empty);
         let not_version = |p: &Path| !p.ends_with("version.json");
         assert!(matches!(check_folder(&d, &not_version), Pack::Refused(_)));
         let not_bin = |p: &Path| !p.ends_with("bin");
@@ -356,7 +411,13 @@ mod tests {
         // A junction needs no special rights to make, as an attacker's would not.
         let made = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&link).arg(&real).output().unwrap().status.success();
         assert!(made, "could not make a junction for the test");
-        assert!(matches!(check_folder(&link, &|_: &Path| true), Pack::Refused(w) if w.contains("link")));
+        assert!(matches!(check_folder(&link, &|_: &Path| true), Pack::Refused(w) if w.contains("administrator")));
+        // The permission test itself refuses the junction, though the folder behind it is this person's own and passes:
+        // it reads the owner and permissions on the handle it tests for a link, so a junction swapped in after the link
+        // test cannot pass for a kept folder.
+        assert!(kept_to_me_or_system(&real));
+        assert!(!kept_to_me_or_system(&link));
+        assert_eq!(check_folder(&link, &|p: &Path| kept_to_me_or_system(p)), check_folder(&link, &|_: &Path| true));
         let _ = std::fs::remove_dir_all(&d);
     }
 }
