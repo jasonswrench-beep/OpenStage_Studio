@@ -85,9 +85,13 @@ A release is signed on the publisher's computer and published only with the owne
   in software only, each let some takes differ from others by one to three levels of brightness on the rounded corners of
   a few controls, from run to run. An experiment of three takes per setting showed it in every setting but the shared
   folder, which gave the same pictures in six takes out of six and in every check since. The example's frame fingerprint
-  is a142ffff977482cd (since 2026-11-27, with browser engine 158.0.4370.45; before that 81d41989e3de3093). On 2026-11-28,
-  with the same engine, it was 4bf7f41e0a77e4ea, from the code before the GPU Voice Pack check as well as after it, so
-  something else on the computer changed it; the cause is not known yet.
+  is d81daf7a271b9332 (since 2026-12-01, from main at bc31430, with browser engine 158.0.4370.45). It differs from the
+  1.0.0 code's fingerprint of the same day, 41a65a9dd4615bae, only by the focus ring on the "Remind me the day before" tick
+  box in steps 17 to 19, which the hook's handling of tick boxes (merged from hook-frames) now shows. Earlier fingerprints:
+  81d41989e3de3093 until the engine update, a142ffff977482cd on 2026-11-27, and 4bf7f41e0a77e4ea on 2026-11-28. The last
+  three are all with engine 158.0.4370.45 (on 2026-11-28 from the code before the GPU Voice Pack check as well as after
+  it), so something else on the computer changes the fingerprint from day to day; the cause is not known yet. Compare a
+  change against the code before it on the same day, not against the fingerprint written here.
 - **A browser engine update can change the fingerprint.** After the engine updated (158.0.4370.33 on 2026-11-20, .45 on
   2026-11-25) the example gave a new fingerprint, the same from the code before and after the security fixes of
   2026-11-24, and every picture of the take alike in both. A new fingerprint with an engine update is expected; check that
