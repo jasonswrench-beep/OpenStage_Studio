@@ -17,7 +17,7 @@ no pack in use, and the voice uses the pack's `bin` when the folder is kept to t
       pack carries them, which ties every app of both suites to one ONNX Runtime version.
 - [ ] **Confirm the pack's layout with PrismQDA's build:** NVIDIA's DLLs in `bin`, and `version.json` written last with
       `{"version": "..."}`. Studio looks only there.
-- [ ] **Security recheck follow-ups** (C:\Dev\SecurityReview, 2026-11-28): with the pack installed and the CUDA provider
+- [ ] **Security recheck follow-ups** (the security review's recheck notes, 2026-11-28): with the pack installed and the CUDA provider
       beside the helper, watch a CUDA voice run in Process Monitor for any NVIDIA DLL looked for outside the pack's `bin`
       (such as `nvrtc64_*.dll`); and make sure the pack's installer never adds `bin` to PATH. Loading only from `bin`
       (`SetDefaultDllDirectories` with `AddDllDirectory`) would also stop a computer-wide CUDA install being used: your
@@ -30,7 +30,7 @@ no pack in use, and the voice uses the pack's `bin` when the folder is kept to t
 ## The voice on the graphics card, 2026-11-26
 
 - [x] **Listen: CUDA against the processor, and DirectML.** Three course lines, each made three ways, are in
-      `C:\Dev\Training Videos\PrismQDA\renders\voice-device-check` (`line-N-processor.wav`, `line-N-cuda.wav`,
+      the PrismQDA course folder's `renders\voice-device-check` (`line-N-processor.wav`, `line-N-cuda.wav`,
       `line-N-directml.wav`; made again on 2026-11-27 from 2b462cd, as the first set was deleted with its note folder).
       Measured, CUDA is the processor's voice and DirectML is duller and hissier (docs/voice-models.md). Do your ears agree?
       **Jason, 2026-11-27:** "I cannot tell the difference between processor and cuda. Directml just BARELY softer."

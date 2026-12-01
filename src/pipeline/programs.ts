@@ -548,7 +548,7 @@ export const PROGRAMS: ProgramEntry[] = [
     name: "OpenStage Capture",
     launch(root, endpoint, token, monitor) {
       const exe = captureExe(root);
-      if (!exe) throw new Error("OpenStage Capture with the demo hook was not found. Build OpenExplainer's branch studio-demo-hook (Build Demo.bat in C:\\Dev\\OpenExplainer-demo), or set OPENSTAGE_CAPTURE_EXE.");
+      if (!exe) throw new Error("OpenStage Capture with the demo hook was not found. Build OpenExplainer's branch studio-demo-hook (Build Demo.bat in its OpenExplainer-demo checkout beside this repository), or set OPENSTAGE_CAPTURE_EXE.");
       // A clean workspace for this take, always at the same place, so two takes look the same. The program keeps its settings, its
       // browser profile and every file it opens or saves there (Documents), never in the person's own folders.
       const workspace = resolve(studioWorkspace(), "work", "demo-workspace", "openstage-capture");
