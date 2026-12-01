@@ -44,8 +44,53 @@ pub fn bar(c: &mut Canvas, rect: PixelRect, spectrum: Option<&[Rgb]>, accent: Rg
     }
 }
 
+/// Whether the mark may be read: a full path on one of this computer's own drives, with no step up (`..`). A network path
+/// (`\\server\share\...`, `//server/...`, a drive mapped to a share) or a device path is refused before anything opens it, so
+/// making a video never contacts another computer for a mark, which could offer it the person's Windows sign-in.
+pub fn check_mark_path(file: &Path) -> Result<(), String> {
+    use std::path::{Component, Prefix};
+    let refuse = || Err(format!("The product's mark must be a picture on this computer, in the project's folder or the work folder; {} is not, so it was not read.", file.display()));
+    let text = file.to_string_lossy();
+    if text.starts_with("\\\\") || text.starts_with("//") {
+        return refuse();
+    }
+    let mut parts = file.components();
+    let drive = match parts.next() {
+        Some(Component::Prefix(p)) => match p.kind() {
+            Prefix::Disk(d) => d,
+            _ => return refuse(),
+        },
+        _ => return refuse(),
+    };
+    if !matches!(parts.next(), Some(Component::RootDir)) || parts.any(|c| matches!(c, Component::ParentDir | Component::Prefix(_))) {
+        return refuse();
+    }
+    if !local_drive(drive) {
+        return refuse();
+    }
+    Ok(())
+}
+
+/// Whether a drive letter is one of this computer's own drives, not a mapped network share.
+#[cfg(windows)]
+fn local_drive(letter: u8) -> bool {
+    use windows::core::PCWSTR;
+    use windows::Win32::Storage::FileSystem::GetDriveTypeW;
+    const DRIVE_REMOTE: u32 = 4;
+    const DRIVE_NO_ROOT_DIR: u32 = 1;
+    let root: Vec<u16> = format!("{}:\\", letter as char).encode_utf16().chain(Some(0)).collect();
+    let kind = unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) };
+    kind != DRIVE_REMOTE && kind != DRIVE_NO_ROOT_DIR
+}
+
+#[cfg(not(windows))]
+fn local_drive(_letter: u8) -> bool {
+    true
+}
+
 /// Draws the mark from `file` (a PNG) `height` pixels tall with its top left at (`x`, `y`), keeping its shape. Returns its width.
 pub fn draw_mark(c: &mut Canvas, file: &Path, x: i32, y: i32, height: i32) -> Result<i32, String> {
+    check_mark_path(file)?;
     let (w, h, bgra) = pngio::read_png(file)?;
     if w == 0 || h == 0 {
         return Ok(0);
@@ -69,6 +114,33 @@ mod tests {
         assert_eq!(at(&s, 0.25), Rgb(128, 0, 0));
         assert!(spectrum_of(&["#000000".into()]).is_none(), "one colour is not a spectrum");
         assert!(spectrum_of(&["#000000".into(), "pink".into()]).is_none(), "every one must be a colour");
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn a_mark_on_another_computer_is_refused_before_it_is_opened() {
+        // None of these is ever opened: 203.0.113.9 is a documentation address, and the check comes before the read.
+        for path in [r"\\203.0.113.9\share\logo.png", "//203.0.113.9/share/logo.png", r"\\?\UNC\203.0.113.9\share\logo.png", r"\\.\pipe\logo", r"\\?\C:\logo.png"] {
+            let mut c = Canvas::new(4, 4);
+            let error = draw_mark(&mut c, Path::new(path), 0, 0, 4).unwrap_err();
+            assert!(error.contains("must be a picture on this computer"), "{path}: {error}");
+        }
+        for path in ["logo.png", r"C:logo.png", r"\logo.png", r"C:\work\..\logo.png"] {
+            assert!(check_mark_path(Path::new(path)).is_err(), "{path} is not a full path of its own");
+        }
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn a_mark_on_this_computer_is_read() {
+        let dir = std::env::temp_dir().join(format!("studio-mark-check-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("mark.png");
+        assert!(check_mark_path(&file).is_ok(), "a full path on this computer's drive passes");
+        let mut c = Canvas::new(4, 4);
+        let error = draw_mark(&mut c, &file, 0, 0, 4).unwrap_err();
+        assert!(!error.contains("must be a picture on this computer"), "a missing local file fails only in the read: {error}");
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

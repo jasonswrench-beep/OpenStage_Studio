@@ -18,7 +18,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { makeCaptions, makeChapters, makeTranscript, toSrt, toVtt } from "../captions/captions.ts";
 import { descriptionCaptions, makeDescriptions } from "../captions/descriptions.ts";
 import { clipKey, DEFAULT_VOICE, KOKORO_WORDS, narrationLines, type Pronunciations, type VoiceSettings } from "../narration/narration.ts";
@@ -72,6 +72,26 @@ export interface ProjectSettings {
   blur?: string[];
 }
 
+const isInside = (folder: string, path: string) => {
+  const r = relative(folder, path);
+  return r !== "" && !r.startsWith("..") && !isAbsolute(r);
+};
+const isNetworkPath = (p: string) => /^[\\/]{2}/.test(p);
+
+/** The full path of a project's mark, from `studio-project.json`'s `mark`: a path from that file's folder that stays inside
+ * it or the work folder, on this computer. A full path, a network path (`\\server\share\...`) or one that leaves both folders
+ * is refused with the reason, before anything opens it: a shared project file must not make Studio read a private picture
+ * into the cards, or contact another computer (which could offer it the person's Windows sign-in). The helper checks again. */
+export function markPath(mark: unknown, projectFolder: string, workFolder: string): string {
+  const refuse = (why: string) => new Error(`The product's mark in studio-project.json (${JSON.stringify(mark)}) ${why} Name a PNG by its path from that file's folder, such as "brand/mark.png".`);
+  if (typeof mark !== "string" || !mark.trim()) throw refuse("is not a path.");
+  if (isNetworkPath(mark) || isAbsolute(mark) || /^[A-Za-z]:/.test(mark)) throw refuse("is a full path; only a path from the project's folder is read.");
+  const full = resolve(projectFolder, mark);
+  if (isNetworkPath(full)) throw refuse("is on another computer; only a mark on this computer is read.");
+  if (!isInside(projectFolder, full) && !isInside(workFolder, full)) throw refuse("is outside the project's folder and the work folder.");
+  return full;
+}
+
 export function readProjectSettings(scriptPath: string): ProjectSettings {
   const file = join(dirname(scriptPath), "studio-project.json");
   const settings: ProjectSettings = { voice: { ...DEFAULT_VOICE }, pronunciations: {} };
@@ -79,7 +99,7 @@ export function readProjectSettings(scriptPath: string): ProjectSettings {
   const data = JSON.parse(readFileSync(file, "utf8")) as Partial<ProjectSettings>;
   // The product's mark is named from the settings file's folder.
   const mark = data.publish?.thumbnail?.mark;
-  if (mark && data.publish?.thumbnail) data.publish.thumbnail.mark = resolve(dirname(file), mark);
+  if (mark !== undefined && data.publish?.thumbnail) data.publish.thumbnail.mark = markPath(mark, dirname(file), workspace());
   return { voice: { ...settings.voice, ...data.voice }, pronunciations: data.pronunciations ?? {}, paces: data.paces, publish: data.publish, ...(Array.isArray(data.blur) ? { blur: data.blur.filter((w) => typeof w === "string") } : {}) };
 }
 

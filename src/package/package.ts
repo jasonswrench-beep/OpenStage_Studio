@@ -33,7 +33,8 @@ export interface ThumbnailTemplate {
    * thumbnail and the cards (PrismQDA's prism: cyan, violet, pink, orange). Left out: the accent. */
   spectrum?: string[];
   /** The product's mark, a PNG with see-through parts, drawn above the words of the thumbnail and the cards. In
-   * studio-project.json a path from that file's folder; Studio makes it a full path when it reads the settings. */
+   * studio-project.json a path from that file's folder, staying inside it or the work folder on this computer; Studio makes
+   * it a full path when it reads the settings and refuses anything else (`markPath` in src/pipeline/make-video.ts). */
   mark?: string;
 }
 

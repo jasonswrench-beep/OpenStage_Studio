@@ -11,6 +11,7 @@ import { missing, readAiSettings, safeAddress, writeAiSettings } from "../src/ai
 import { helperExe } from "../src/paths.ts";
 import { onADrive } from "../src/review/script-path.ts";
 import { readZip } from "../src/util/zip.ts";
+import { markPath, readProjectSettings } from "../src/pipeline/make-video.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const text = (file: string) => readFileSync(join(ROOT, file), "utf8");
@@ -125,4 +126,30 @@ test("Studio's own page may not reach a local server, and the release shell sear
   assert.match(text("index.html"), /http-equiv="Content-Security-Policy" content="connect-src 'self' ipc: http:\/\/ipc\.localhost"/);
   assert.match(text("src-tauri/src/engine.rs"), /repository_from\(exe\.as_deref\(\), named\.as_deref\(\), cfg!\(debug_assertions\)\)/);
   assert.match(text("Review Video.bat"), /set "OPENSTAGE_STUDIO_DEV_REPO=%CD%"/);
+});
+
+// The re-review of 2026-12-01 (hook-frames at 1345537): S1, S2 and S3.
+
+test("S3: a project's mark is read only from inside the project's folder or the work folder", () => {
+  const project = resolve("C:\\work\\series");
+  const work = resolve("C:\\work");
+  assert.equal(markPath("brand/mark.png", project, work), join(project, "brand", "mark.png"));
+  assert.equal(markPath("../shared/mark.png", project, work), join(work, "shared", "mark.png"));
+  for (const bad of ["\\\\203.0.113.9\\share\\logo.png", "//203.0.113.9/share/logo.png", "\\/203.0.113.9/share/logo.png", "\\\\?\\C:\\logo.png", "C:\\Users\\someone\\private.png", "C:logo.png", "/logo.png", "../../elsewhere/logo.png", "", 4, null]) {
+    assert.throws(() => markPath(bad, project, work), /The product's mark in studio-project\.json/, String(bad));
+  }
+  // A project that is itself on a share: its mark would be read from that share, so it is refused too.
+  assert.throws(() => markPath("mark.png", "\\\\203.0.113.9\\share\\series", "\\\\203.0.113.9\\share"), /on another computer/);
+});
+
+test("S3: a shared studio-project.json naming a network mark stops before anything is read", () => {
+  const dir = mkdtempSync(join(tmpdir(), "studio-security-"));
+  try {
+    writeFileSync(join(dir, "studio-project.json"), JSON.stringify({ publish: { thumbnail: { mark: "\\\\203.0.113.9\\share\\logo.png" } } }));
+    assert.throws(() => readProjectSettings(join(dir, "a.json")), /is a full path/);
+    writeFileSync(join(dir, "studio-project.json"), JSON.stringify({ publish: { thumbnail: { mark: "mark.png" } } }));
+    assert.equal(readProjectSettings(join(dir, "a.json")).publish?.thumbnail?.mark, join(dir, "mark.png"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
