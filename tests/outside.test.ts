@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { SCRIPT_VERSION, type Script } from "../src/script/format.ts";
 import { validateScript } from "../src/script/validate.ts";
 import { play, screenToFrame, type Hook } from "../src/pipeline/player.ts";
-import type { Outside, OutsideControl, OutsideKey } from "../src/pipeline/outside.ts";
+import { OutsideHands, type Outside, type OutsideControl, type OutsideKey } from "../src/pipeline/outside.ts";
+import { resolve } from "node:path";
 import type { Command } from "../demo-hook/protocol.ts";
 
 const script = (steps: Record<string, unknown>[], extra: Record<string, unknown> = {}) => ({
@@ -39,6 +40,29 @@ test("a step in another window is a click, typing or a wait, never a key, and na
   assert.match(errorsOf(script([{ ...start, until: "dialog.nothing" }]), ["dialog.add"]).join(" "), /no control called "dialog.nothing"/);
   assert.match(errorsOf(script([{ ...start, window: "" }])).join(" "), /Say which window/);
   assert.match(errorsOf(script([start], { driver: "accessibility" })).join(" "), /goes with the hook/);
+});
+
+test("S2: a step acts only in the other windows the program's videos may name, never any window on the desktop", () => {
+  // The security re-review's probe of 2026-12-01: typing a command into a console window.
+  const probe = { action: "type", window: "Windows PowerShell", fallback: { role: "edit", name: "Text Area" }, value: "whoami", narration: "Type.", expect: "x" };
+  assert.match(errorsOf(script([probe])).join(" "), /steps\[0\]\.window: A step may act only in these other windows/);
+  for (const name of ["Tea Timer", "Tea Timer Settings", "OpenExplainer is capturing", "OpenExplainer is capturing clicks", "Select the part of the screen to capture"]) {
+    assert.deepEqual(errorsOf(script([{ ...start, window: name }])), [], name);
+  }
+  // Part of a title is not enough: it could fit another program's window too.
+  assert.match(errorsOf(script([{ ...start, window: "Tea" }])).join(" "), /may act only in these other windows/);
+  // A program whose videos have no steps in other windows.
+  assert.match(errorsOf(script([start], { program: { id: "practice-planner", name: "Practice Planner" } })).join(" "), /have no steps in other windows/);
+});
+
+test("S2: the helper's hands refuse a window not on the list before asking the helper anything", async () => {
+  const hands = new OutsideHands(resolve(import.meta.dirname, ".."), "openstage-capture");
+  await assert.rejects(hands.locate("Windows PowerShell", { role: "edit", name: "Text Area" }), /may not act in the window "Windows PowerShell"/);
+  await assert.rejects(hands.press("Windows PowerShell", { role: "edit", name: "Text Area" }, "setValue", "whoami"), /may not act in the window/);
+  const none = new OutsideHands(resolve(import.meta.dirname, ".."), "practice-planner");
+  await assert.rejects(none.locate("Tea Timer", { role: "button", name: "Start" }), /act only in their own window/);
+  await hands.close();
+  await none.close();
 });
 
 test("a version 3 script is read as version 4, with nothing changed", () => {
@@ -99,7 +123,7 @@ test("typing in another window replaces a box's words, a letter at a time", asyn
   const f = fakes([false]);
   const box: OutsideControl = { window: "Select the part of the screen to capture", id: "f-left", name: "Distance from the left edge", role: "textbox", rect: [643, -1210, 113, 31], visible: true, enabled: true, display: [7, -1080, 1920, 1080], value: "0" };
   f.outside.locate = async () => box;
-  const step = { action: "type", window: "Select the part", fallback: { role: "textbox", name: "Distance from the left edge" }, value: "58", narration: "Type 58.", expect: "It says 58" };
+  const step = { action: "type", window: "Select the part of the screen to capture", fallback: { role: "textbox", name: "Distance from the left edge" }, value: "58", narration: "Type 58.", expect: "It says 58" };
   const s = validateScript(script([step])).script as Script;
   const take = await play(s, f.hook, f.camera, { frame: [1920, 1080], afterSettleMs: 0, outside: f.outside, film: { kind: "screen", display: [7, -1080, 1920, 1080] } });
   assert.deepEqual(f.pressed.map((p) => [p.action, p.value]), [["setValue", ""], ["append", "5"], ["append", "8"]]);

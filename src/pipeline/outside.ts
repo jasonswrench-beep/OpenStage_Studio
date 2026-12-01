@@ -8,6 +8,7 @@ import { createInterface } from "node:readline";
 import { helperPath } from "./helper.ts";
 import type { ProgramEntry } from "./programs.ts";
 import type { Step } from "../script/format.ts";
+import { otherWindows } from "../script/outside-windows.ts";
 
 /** How a control of another window is found: by automation id, or by role and name. */
 export interface OutsideKey {
@@ -48,15 +49,29 @@ export function describeKey(key: OutsideKey): string {
   return key.id ? `"${key.id}"` : `the ${key.role ?? "control"} called "${key.name ?? ""}"`;
 }
 
-/** The helper's `uia` command, started when first needed. */
+/** The helper's `uia` command, started when first needed. It acts only in the other windows the program's videos may name
+ * (src/script/outside-windows.ts), and the helper finds a window only among the processes Studio started for the take (`allow`). */
 export class OutsideHands implements Outside {
   private helper: ChildProcess | null = null;
   private waiting: ((v: { ok: boolean; result?: unknown; error?: string }) => void)[] = [];
   private starting: Promise<void> | null = null;
   private root: string;
+  private windows: readonly string[];
+  private pids = new Set<number>();
 
-  constructor(root: string) {
+  constructor(root: string, programId: string) {
     this.root = root;
+    this.windows = otherWindows(programId);
+  }
+
+  /** A process Studio started for this take or rehearsal (the program, or one it opens beside it): its windows may be acted in. */
+  allow(pid: number | undefined): void {
+    if (pid) this.pids.add(pid);
+  }
+
+  private checked(window: string): string {
+    if (!this.windows.includes(window)) throw new Error(`A step may not act in the window "${window}": this program's videos act only in ${this.windows.length ? this.windows.join(", ") : "their own window"}.`);
+    return window;
   }
 
   private start(): Promise<void> {
@@ -88,12 +103,12 @@ export class OutsideHands implements Outside {
   }
 
   async locate(window: string, key: OutsideKey): Promise<OutsideControl> {
-    const c = await this.ask<OutsideControl & { rect: number[] }>({ cmd: "locate", window, key });
+    const c = await this.ask<OutsideControl & { rect: number[] }>({ cmd: "locate", window: this.checked(window), key, pids: [...this.pids] });
     return { ...c, rect: c.rect as [number, number, number, number] };
   }
 
   async press(window: string, key: OutsideKey, action: "invoke" | "append" | "choose" | "setValue", value?: string): Promise<void> {
-    await this.ask({ cmd: "press", window, key, action, ...(value !== undefined ? { value } : {}) });
+    await this.ask({ cmd: "press", window: this.checked(window), key, action, ...(value !== undefined ? { value } : {}), pids: [...this.pids] });
   }
 
   /** Wait until a window whose title has `title` in it is open, at most `ms`. */
@@ -101,7 +116,7 @@ export class OutsideHands implements Outside {
     const end = Date.now() + ms;
     for (;;) {
       try {
-        await this.ask({ cmd: "attach", window: title });
+        await this.ask({ cmd: "attach", window: title, pids: [...this.pids] });
         return;
       } catch (e) {
         if (Date.now() > end) throw new Error(`The window "${title}" did not open within ${Math.round(ms / 1000)} seconds (${e instanceof Error ? e.message : String(e)}).`);
@@ -127,7 +142,9 @@ export async function openCompanions(program: ProgramEntry, root: string, monito
   try {
     for (const c of program.companions?.(root, monitor) ?? []) {
       log(`Opening ${c.name} beside ${program.name}.`);
-      started.push(spawn(c.exe, c.args, { stdio: "ignore", windowsHide: false }));
+      const child = spawn(c.exe, c.args, { stdio: "ignore", windowsHide: false });
+      started.push(child);
+      hands.allow(child.pid);
       await hands.waitForWindow(c.windowTitle);
     }
   } catch (e) {

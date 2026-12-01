@@ -71,6 +71,12 @@ which rejects a malformed script before the player runs it. `examples/plan-a-les
 A tutorial about a program that works with other programs (OpenStage Capture captures them) needs steps in their windows too.
 A step with `window` acts in the open window whose title is that text (or has it in it), with the hook driver:
 
+- `window` is one of the other windows the program's videos may name, written in full: `src/script/outside-windows.ts` lists
+  them (for OpenStage Capture: Tea Timer, Tea Timer Settings, OpenExplainer is capturing, OpenExplainer is capturing clicks,
+  and Select the part of the screen to capture). Any other is refused, so a script can never click or type in another window
+  on the desktop, such as a console. The helper also finds the window only among the processes Studio started for the take
+  (the program and the ones it opens beside it). Since 2026-12-01, after the security re-review; nothing else about version
+  4 changed.
 - Its control is found through Windows' accessibility interface, as the accessibility driver finds controls: by automation id as
   `target` (in a WPF program, its `x:Name`), or by `fallback` `{ "role": "button", "name": "Start" }`.
 - Only `click`, `type` and `wait`. It is worked through that interface too (pressed, typed into, chosen from), never with the real

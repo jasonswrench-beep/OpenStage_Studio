@@ -27,7 +27,7 @@ export async function openProgram(root: string, programId: string, monitor: numb
   const hook = new HookServer();
   await hook.start();
   // The programs a script works in beside this one (OpenStage Capture's Tea Timer) open first, so the program opens in front of them.
-  const outside = new OutsideHands(root);
+  const outside = new OutsideHands(root, program.id);
   let companions: { close(): void } | null = null;
   let app: ReturnType<typeof spawn> | null = null;
   const end = async () => {
@@ -41,6 +41,7 @@ export async function openProgram(root: string, programId: string, monitor: numb
     const launch = program.launch(root, hook.endpoint, hook.token, monitor);
     log(`Opening ${program.name} in demo mode.`);
     app = spawn(launch.exe, launch.args, { stdio: "ignore", windowsHide: false, env: demoEnvironment() });
+    outside.allow(app.pid);
     await Promise.race([
       hook.contacted,
       new Promise((_, fail) => setTimeout(() => fail(new Error(`${program.name} did not start its demo-mode hook within 40 seconds.`)), 40000)),

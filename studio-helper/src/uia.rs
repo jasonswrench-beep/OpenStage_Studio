@@ -17,6 +17,9 @@
 //! * `{"cmd":"locate","window":"<part of the title>","key":{...}}`: where that control is on the whole desktop (`rect`, in screen
 //!   pixels), its name and role, whether it shows and is switched on, and the display the window is on (`display`).
 //! * `{"cmd":"press","window":"<part of the title>","key":{...},"action":"invoke"|"append"|"choose","value":"..."}`: work it.
+//!
+//! Both must carry `"pids":[...]`, the processes Studio started (the program and the ones it opened beside it): only their
+//! windows are found, so a step can never reach a window of anything else on the desktop. `attach` takes `pids` too.
 
 use crate::say;
 use serde::Deserialize;
@@ -41,6 +44,32 @@ struct Command {
     action: Option<String>,
     #[serde(default)]
     value: Option<String>,
+    /// The processes Studio started (the program and the ones it opens beside it): only their windows are found.
+    #[serde(default)]
+    pids: Option<Vec<u32>>,
+}
+
+/// The processes a step in another window may act in. Required: without them a step could reach any window on the desktop.
+fn started_by_studio(pids: &Option<Vec<u32>>) -> Result<&[u32], String> {
+    match pids.as_deref() {
+        Some(p) if !p.is_empty() => Ok(p),
+        _ => Err("A step in another window acts only in the windows of the programs Studio started, and none were named.".into()),
+    }
+}
+
+/// Which of the open windows (title and process, front to back) a step's `title` means: the one whose title is it (case and the
+/// spaces around it aside), else the first whose title has it in it. With `pids`, a window of any other process is never taken,
+/// however well its title fits.
+pub fn pick_window(windows: &[(String, u32)], title: &str, pids: Option<&[u32]>) -> Option<usize> {
+    let want = title.trim().to_lowercase();
+    if want.is_empty() {
+        return None;
+    }
+    let ours = |p: u32| pids.is_none_or(|ps| ps.contains(&p));
+    windows
+        .iter()
+        .position(|(t, p)| ours(*p) && t.trim().to_lowercase() == want)
+        .or_else(|| windows.iter().position(|(t, p)| ours(*p) && t.to_lowercase().contains(&want)))
 }
 
 /// A control's role in plain words, from its control type (the same words the demo hook uses where it can).
@@ -84,7 +113,7 @@ mod win {
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
     use windows::Win32::UI::Accessibility::*;
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
-    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible};
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible};
 
     pub struct Session {
         automation: IUIAutomation,
@@ -92,13 +121,15 @@ mod win {
     }
 
     unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
-        let found = &mut *(lparam.0 as *mut Vec<(HWND, String)>);
+        let found = &mut *(lparam.0 as *mut Vec<(HWND, String, u32)>);
         if IsWindowVisible(hwnd).as_bool() {
             let len = GetWindowTextLengthW(hwnd);
             if len > 0 {
                 let mut buf = vec![0u16; len as usize + 1];
                 let n = GetWindowTextW(hwnd, &mut buf);
-                found.push((hwnd, String::from_utf16_lossy(&buf[..n as usize])));
+                let mut pid = 0u32;
+                GetWindowThreadProcessId(hwnd, Some(&mut pid));
+                found.push((hwnd, String::from_utf16_lossy(&buf[..n as usize]), pid));
             }
         }
         BOOL(1)
@@ -118,33 +149,33 @@ mod win {
             }
         }
 
-        /// The open window whose title is `title` (case aside), or else the first, front to back, whose title has it in it.
-        fn window(&self, title: &str) -> Result<(HWND, String, IUIAutomationElement), String> {
-            let mut found: Vec<(HWND, String)> = Vec::new();
+        /// The open window whose title is `title` (case aside), or else the first, front to back, whose title has it in it; with
+        /// `pids`, only among the windows of those processes (`pick_window`).
+        fn window(&self, title: &str, pids: Option<&[u32]>) -> Result<(HWND, String, IUIAutomationElement), String> {
+            let mut found: Vec<(HWND, String, u32)> = Vec::new();
             unsafe {
                 let _ = EnumWindows(Some(collect), LPARAM(&mut found as *mut _ as isize));
             }
-            let want = title.trim().to_lowercase();
-            let at = found
-                .iter()
-                .position(|(_, t)| t.trim().to_lowercase() == want)
-                .or_else(|| found.iter().position(|(_, t)| t.to_lowercase().contains(&want)))
-                .ok_or_else(|| format!("No open window's title has \"{title}\" in it."))?;
-            let (hwnd, name) = found.swap_remove(at);
+            let titles: Vec<(String, u32)> = found.iter().map(|(_, t, p)| (t.clone(), *p)).collect();
+            let at = pick_window(&titles, title, pids).ok_or_else(|| match pids {
+                Some(_) => format!("No window of the programs Studio started has \"{title}\" in its title."),
+                None => format!("No open window's title has \"{title}\" in it."),
+            })?;
+            let (hwnd, name, _) = found.swap_remove(at);
             let root = unsafe { self.automation.ElementFromHandle(hwnd) }.map_err(|e| format!("The window \"{name}\" could not be read: {e}"))?;
             Ok((hwnd, name, root))
         }
 
-        pub fn attach(&mut self, title: &str) -> Result<Value, String> {
-            let (_, name, root) = self.window(title)?;
+        pub fn attach(&mut self, title: &str, pids: Option<&[u32]>) -> Result<Value, String> {
+            let (_, name, root) = self.window(title, pids)?;
             let r = unsafe { root.CurrentBoundingRectangle() }.map_err(|e| e.to_string())?;
             self.root = Some(root);
             Ok(json!({ "window": name, "width": r.right - r.left, "height": r.bottom - r.top }))
         }
 
         /// Where a control of another window is on the whole desktop, and the display that window is on.
-        pub fn locate(&self, title: &str, key: &Key) -> Result<Value, String> {
-            let (hwnd, name, root) = self.window(title)?;
+        pub fn locate(&self, title: &str, key: &Key, pids: &[u32]) -> Result<Value, String> {
+            let (hwnd, name, root) = self.window(title, Some(pids))?;
             let el = self.find_in(&root, key)?;
             let desktop = RECT::default();
             let mut info = self.describe_any(&el, desktop).ok_or("The control could not be read.")?;
@@ -162,8 +193,8 @@ mod win {
         }
 
         /// Work a control of another window, leaving the attached window as it was.
-        pub fn act_in(&self, title: &str, key: &Key, action: &str, value: Option<&str>) -> Result<Value, String> {
-            let (_, _, root) = self.window(title)?;
+        pub fn act_in(&self, title: &str, key: &Key, action: &str, value: Option<&str>, pids: &[u32]) -> Result<Value, String> {
+            let (_, _, root) = self.window(title, Some(pids))?;
             let el = self.find_in(&root, key)?;
             self.act_on(&el, action, value)
         }
@@ -405,12 +436,12 @@ pub fn run() -> Result<(), String> {
         let answer = match serde_json::from_str::<Command>(&line) {
             Err(e) => Err(format!("The command could not be read: {e}")),
             Ok(c) => match c.cmd.as_str() {
-                "attach" => s.attach(c.window.as_deref().unwrap_or("")),
+                "attach" => s.attach(c.window.as_deref().unwrap_or(""), c.pids.as_deref()),
                 "list" => s.list(),
                 "focused" => s.focused(),
                 "do" => s.act(&c.key.unwrap_or_default(), c.action.as_deref().unwrap_or("invoke"), c.value.as_deref()),
-                "locate" => s.locate(c.window.as_deref().unwrap_or(""), &c.key.unwrap_or_default()),
-                "press" => s.act_in(c.window.as_deref().unwrap_or(""), &c.key.unwrap_or_default(), c.action.as_deref().unwrap_or("invoke"), c.value.as_deref()),
+                "locate" => started_by_studio(&c.pids).and_then(|p| s.locate(c.window.as_deref().unwrap_or(""), &c.key.unwrap_or_default(), p)),
+                "press" => started_by_studio(&c.pids).and_then(|p| s.act_in(c.window.as_deref().unwrap_or(""), &c.key.unwrap_or_default(), c.action.as_deref().unwrap_or("invoke"), c.value.as_deref(), p)),
                 other => Err(format!("\"{other}\" is not a command of the accessibility driver.")),
             },
         };
@@ -430,6 +461,21 @@ pub fn run() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_step_in_another_window_finds_only_the_windows_of_programs_studio_started() {
+        // Front to back: a console of someone else's whose title fits exactly, then Studio's companion.
+        let open = vec![("Windows PowerShell".to_string(), 900), ("Tea Timer".to_string(), 41), ("OpenExplainer is capturing".to_string(), 42)];
+        assert_eq!(pick_window(&open, "Windows PowerShell", Some(&[41, 42])), None, "another process's window is never taken");
+        assert_eq!(pick_window(&open, "tea timer", Some(&[41, 42])), Some(1));
+        assert_eq!(pick_window(&open, "is capturing", Some(&[41, 42])), Some(2), "part of a title, in Studio's own windows");
+        let mixed = vec![("Tea Timer (copy)".to_string(), 900), ("Tea Timer".to_string(), 41)];
+        assert_eq!(pick_window(&mixed, "Tea Timer", Some(&[41])), Some(1), "a fitting title of another process comes to nothing");
+        assert_eq!(pick_window(&open, "Windows PowerShell", None), Some(0), "attach without pids is as before (the accessibility driver)");
+        assert_eq!(pick_window(&open, "  ", Some(&[41])), None);
+        assert!(started_by_studio(&None).is_err() && started_by_studio(&Some(vec![])).is_err());
+        assert_eq!(started_by_studio(&Some(vec![41])).unwrap(), &[41]);
+    }
 
     #[test]
     fn roles_and_names() {

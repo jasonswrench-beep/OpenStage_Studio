@@ -345,7 +345,7 @@ async function recordTake(script: Script, pictureDir: string, helper: string, mo
   const server = new HookServer();
   await server.start();
   // The programs the take works in beside this one (OpenStage Capture's Tea Timer) open first, so the program opens in front of them.
-  const hands = new OutsideHands(appRoot());
+  const hands = new OutsideHands(appRoot(), program.id);
   let companions: { close(): void } | null = null;
   let app: ReturnType<typeof spawn> | null = null;
   let session: TakeSession | null = null;
@@ -354,6 +354,7 @@ async function recordTake(script: Script, pictureDir: string, helper: string, mo
     const launch = program.launch(appRoot(), server.endpoint, server.token, monitor);
     log(`Starting ${program.name} in demo mode.`);
     app = spawn(launch.exe, launch.args, { stdio: "ignore", windowsHide: false, env: demoEnvironment() });
+    hands.allow(app.pid);
     await Promise.race([
       server.contacted,
       new Promise((_, fail) => setTimeout(() => fail(new Error(`${program.name} did not start its demo-mode hook within 40 seconds.`)), 40000)),

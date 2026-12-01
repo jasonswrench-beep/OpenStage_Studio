@@ -5,6 +5,7 @@ import {
   ACTIONS, DRIVERS, parseKey, parseScroll, SCRIPT_FORMAT, SCRIPT_VERSION, type Script,
 } from "./format.ts";
 import { migrateScript } from "./migrate.ts";
+import { otherWindows } from "./outside-windows.ts";
 
 export interface Problem {
   /** Where in the script, such as `steps[3].target`. */
@@ -192,6 +193,13 @@ export function validateScript(input: unknown, options: ValidateOptions = {}): V
         // id or by role and name, so the program's own list of controls says nothing about it.
         if (!isText(step.window)) err(`${at}.window`, "Say which window, by part of its title, such as Tea Timer.");
         else if (step.window.length > 100) err(`${at}.window`, "Name the window by at most 100 characters of its title.");
+        else {
+          // Only the other windows the program's entry lists (src/script/outside-windows.ts), never any window on the desktop.
+          const allowed = otherWindows(isObj(s.program) && typeof s.program.id === "string" ? s.program.id : undefined);
+          if (!allowed.includes(step.window)) {
+            err(`${at}.window`, allowed.length ? `A step may act only in these other windows of this program's videos: ${allowed.join(", ")}.` : "This program's videos have no steps in other windows.");
+          }
+        }
         if (accessible) err(`${at}.window`, "A step in another program's window goes with the hook, not the accessibility driver.");
         if (!["click", "type", "wait"].includes(action as string)) err(`${at}.action`, "A step in another program's window is a click, typing or a wait: it never uses the real keyboard or mouse.");
         for (const k of ["words", "caret", "repeat", "callout"]) {
