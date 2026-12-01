@@ -99,6 +99,11 @@ A release is signed on the publisher's computer and published only with the owne
   and folders instead; a debug build (`Run OpenStage Studio.bat`) finds the repository by itself. Until 2026-11-24 a release
   build looked for the repository in every folder above it, which let any account on the computer plant one
   (`src-tauri/src/engine.rs`). A release build started by hand without that setting runs the engine beside it.
+- **Demo builds of the suite's programs are looked for beside the repository only when Studio runs from it**
+  (`besideRepository` in `src/pipeline/programs.ts`). Until 2026-12-01 they were looked for beside the work folder, so
+  with a work folder at the top of a drive another account could put a program there for Studio to run. Installed, a
+  program is taken only from its environment variable (such as `OPENSTAGE_CAPTURE_EXE`), Studio's settings or its per-user
+  install.
 - **Every module thought it was the program being run** once bundled into one file, since they all share that file's
   address. `src/util/is-main.ts` decides; the bundle marks itself, and only the engine's own command line starts.
 - **Installed, the engine first did nothing at all.** The shell handed Node.js the engine's path in Windows' long-path form

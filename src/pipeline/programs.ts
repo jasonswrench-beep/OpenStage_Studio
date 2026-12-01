@@ -4,18 +4,26 @@
 import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { readStudioSettings, studioExe, workspace as studioWorkspace } from "../paths.ts";
+import { appRoot, installed, readStudioSettings, studioExe, workspace as studioWorkspace } from "../paths.ts";
 
-/** OpenStage Author's program: where OPENSTAGE_AUTHOR_EXE or Studio's Settings say, else a build of Author's branch
- * `studio-demo-hook` beside this repository (its own checkout, openstage-author-demo, or Author's main checkout), else its usual
- * per-user install. Null if none is there. */
-export function authorExe(root: string, env: NodeJS.ProcessEnv = process.env): string | null {
+/** A demo build in a checkout beside this repository, for development only. Installed, Studio never looks beside any folder,
+ * the work folder least of all (on a drive's top folder another account could put a program there, and Studio would run it as
+ * this person): only where the environment, Studio's settings or the program's per-user install say. The `root` the finders
+ * below are given is not used for this. */
+export function besideRepository(env: NodeJS.ProcessEnv, path: string): string | null {
+  return installed(env) ? null : resolve(appRoot(env), "..", path);
+}
+
+/** OpenStage Author's program: where OPENSTAGE_AUTHOR_EXE or Studio's Settings say, else (from the repository) a build of Author's
+ * branch `studio-demo-hook` beside this repository (its own checkout, openstage-author-demo, or Author's main checkout), else its
+ * usual per-user install. Null if none is there. */
+export function authorExe(_root: string, env: NodeJS.ProcessEnv = process.env): string | null {
   const local = env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local");
   const places = [
     env.OPENSTAGE_AUTHOR_EXE,
     readStudioSettings().authorExe,
-    resolve(root, "../openstage-author-demo/editor/src-tauri/target/release/openstage-editor.exe"),
-    resolve(root, "../openstage-author/editor/src-tauri/target/release/openstage-editor.exe"),
+    besideRepository(env, "openstage-author-demo/editor/src-tauri/target/release/openstage-editor.exe"),
+    besideRepository(env, "openstage-author/editor/src-tauri/target/release/openstage-editor.exe"),
     join(local, "OpenStage Author", "openstage-editor.exe"),
   ];
   return places.find((p): p is string => !!p && existsSync(p)) ?? null;
@@ -24,40 +32,40 @@ export function authorExe(root: string, env: NodeJS.ProcessEnv = process.env): s
 /** OpenStage Guide's window with the demo hook: where OPENSTAGE_GUIDE_EXE says, else a build of Guide's branch
  * `studio-demo-hook` beside this repository (its own checkout, OpenStageGuide-demo, or Guide's main checkout when that branch is
  * there). The installed Guide has no hook yet, so it is never used. Null if none is there. */
-export function guideExe(root: string, env: NodeJS.ProcessEnv = process.env): string | null {
+export function guideExe(_root: string, env: NodeJS.ProcessEnv = process.env): string | null {
   const build = "shell/src-tauri/target/release/openstage-guide-shell.exe";
-  const places = [env.OPENSTAGE_GUIDE_EXE, resolve(root, "../OpenStageGuide-demo", build), resolve(root, "../OpenStageGuide", build)];
+  const places = [env.OPENSTAGE_GUIDE_EXE, besideRepository(env, `OpenStageGuide-demo/${build}`), besideRepository(env, `OpenStageGuide/${build}`)];
   return places.find((p): p is string => !!p && existsSync(p)) ?? null;
 }
 
 /** Prism Transcribe's window with the demo hook: where PRISM_TRANSCRIBE_EXE says, else a build of Transcribe's branch
  * `studio-demo-hook` beside this repository (its own checkout, Prism_Transcription-demo). The installed Transcribe has no hook, so it is
  * never used. Null if none is there. */
-export function transcribeExe(root: string, env: NodeJS.ProcessEnv = process.env): string | null {
-  const places = [env.PRISM_TRANSCRIBE_EXE, resolve(root, "../Prism_Transcription-demo/target/release/prism-transcribe.exe")];
+export function transcribeExe(_root: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  const places = [env.PRISM_TRANSCRIBE_EXE, besideRepository(env, "Prism_Transcription-demo/target/release/prism-transcribe.exe")];
   return places.find((p): p is string => !!p && existsSync(p)) ?? null;
 }
 
 /** PrismQDA's window with the demo hook: where PRISMQDA_EXE says, else a build of PrismQDA's branch `studio-demo-hook` beside this
  * repository (its own checkout, prismqda-demo). The installed PrismQDA has no hook, so it is never used. Null if none is there. */
-export function prismqdaExe(root: string, env: NodeJS.ProcessEnv = process.env): string | null {
-  const places = [env.PRISMQDA_EXE, resolve(root, "../prismqda-demo/app/src-tauri/target/release/prismqda-app.exe")];
+export function prismqdaExe(_root: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  const places = [env.PRISMQDA_EXE, besideRepository(env, "prismqda-demo/app/src-tauri/target/release/prismqda-app.exe")];
   return places.find((p): p is string => !!p && existsSync(p)) ?? null;
 }
 
 /** OpenStage Assess's window with the demo hook: where OPENSTAGE_ASSESS_EXE says, else a build of OpenAssess's branch `studio-demo-hook`
  * beside this repository (its own checkout, openassess-demo). The installed OpenAssess has no hook, so it is never used. Null if none
  * is there. */
-export function assessExe(root: string, env: NodeJS.ProcessEnv = process.env): string | null {
-  const places = [env.OPENSTAGE_ASSESS_EXE, resolve(root, "../openassess-demo/packages/app/shell/src-tauri/target/release/openassess-shell.exe")];
+export function assessExe(_root: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  const places = [env.OPENSTAGE_ASSESS_EXE, besideRepository(env, "openassess-demo/packages/app/shell/src-tauri/target/release/openassess-shell.exe")];
   return places.find((p): p is string => !!p && existsSync(p)) ?? null;
 }
 
 /** OpenStage Capture's window with the demo hook (the program is OpenExplainer; OpenStage Capture is its suite name): where
  * OPENSTAGE_CAPTURE_EXE says, else a build of OpenExplainer's branch `studio-demo-hook` beside this repository (its own checkout,
  * OpenExplainer-demo). The installed OpenExplainer has no hook, so it is never used. Null if none is there. */
-export function captureExe(root: string, env: NodeJS.ProcessEnv = process.env): string | null {
-  const places = [env.OPENSTAGE_CAPTURE_EXE, resolve(root, "../OpenExplainer-demo/src-tauri/target/release/openexplainer.exe")];
+export function captureExe(_root: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  const places = [env.OPENSTAGE_CAPTURE_EXE, besideRepository(env, "OpenExplainer-demo/src-tauri/target/release/openexplainer.exe")];
   return places.find((p): p is string => !!p && existsSync(p)) ?? null;
 }
 
@@ -103,8 +111,8 @@ export interface ProgramEntry {
 
 /** Tea Timer, the made-up program OpenStage Capture's course captures (a small program of the course's own): where OPENSTAGE_TEA_TIMER_EXE
  * says, else its build in the course folder beside this repository. Null if none is there. */
-export function teaTimerExe(root: string, env: NodeJS.ProcessEnv = process.env): string | null {
-  const places = [env.OPENSTAGE_TEA_TIMER_EXE, resolve(root, "../Training Videos/OpenStage Capture/tea-timer/bin/Release/net10.0-windows/TeaTimer.exe")];
+export function teaTimerExe(_root: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  const places = [env.OPENSTAGE_TEA_TIMER_EXE, besideRepository(env, "Training Videos/OpenStage Capture/tea-timer/bin/Release/net10.0-windows/TeaTimer.exe")];
   return places.find((p): p is string => !!p && existsSync(p)) ?? null;
 }
 

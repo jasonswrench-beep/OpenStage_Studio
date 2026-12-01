@@ -2,9 +2,9 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { windowsKeyGuard, type KeyGuard } from "../src/ai/key-guard.ts";
 import { missing, readAiSettings, safeAddress, writeAiSettings } from "../src/ai/settings.ts";
@@ -12,6 +12,7 @@ import { helperExe } from "../src/paths.ts";
 import { onADrive } from "../src/review/script-path.ts";
 import { readZip } from "../src/util/zip.ts";
 import { markPath, readProjectSettings } from "../src/pipeline/make-video.ts";
+import { assessExe, authorExe, besideRepository, captureExe, guideExe, prismqdaExe, teaTimerExe, transcribeExe } from "../src/pipeline/programs.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const text = (file: string) => readFileSync(join(ROOT, file), "utf8");
@@ -129,6 +130,46 @@ test("Studio's own page may not reach a local server, and the release shell sear
 });
 
 // The re-review of 2026-12-01 (hook-frames at 1345537): S1, S2 and S3.
+
+test("S1: a demo program planted beside the work folder is never run, installed or not", () => {
+  const top = mkdtempSync(join(tmpdir(), "studio-security-"));
+  try {
+    // A work folder at the top of a drive, with every demo build the finders know planted beside it by someone else.
+    const work = join(top, "Studio");
+    const planted = [
+      "openstage-author-demo/editor/src-tauri/target/release/openstage-editor.exe",
+      "openstage-author/editor/src-tauri/target/release/openstage-editor.exe",
+      "OpenStageGuide-demo/shell/src-tauri/target/release/openstage-guide-shell.exe",
+      "OpenStageGuide/shell/src-tauri/target/release/openstage-guide-shell.exe",
+      "Prism_Transcription-demo/target/release/prism-transcribe.exe",
+      "prismqda-demo/app/src-tauri/target/release/prismqda-app.exe",
+      "openassess-demo/packages/app/shell/src-tauri/target/release/openassess-shell.exe",
+      "OpenExplainer-demo/src-tauri/target/release/openexplainer.exe",
+      "Training Videos/OpenStage Capture/tea-timer/bin/Release/net10.0-windows/TeaTimer.exe",
+    ];
+    for (const p of planted) {
+      mkdirSync(dirname(join(top, p)), { recursive: true });
+      writeFileSync(join(top, p), "");
+    }
+    mkdirSync(work, { recursive: true });
+    const finders = { authorExe, guideExe, transcribeExe, prismqdaExe, assessExe, captureExe, teaTimerExe };
+    const local = join(top, "local");
+    const asInstalled = { OPENSTAGE_STUDIO_RESOURCES: join(top, "install"), LOCALAPPDATA: local };
+    const fromRepository = { LOCALAPPDATA: local };
+    for (const [name, find] of Object.entries(finders)) {
+      for (const env of [asInstalled, fromRepository]) {
+        const found = find(work, env);
+        assert.ok(!found || !found.startsWith(top), `${name} took ${found}`);
+      }
+      // Installed, a finder looks only where it is told (Author also in Studio's settings, which this computer may have set).
+      if (name !== "authorExe") assert.equal(find(work, asInstalled), null, `${name}, installed`);
+    }
+    assert.equal(besideRepository(asInstalled, "x.exe"), null);
+    assert.equal(besideRepository(fromRepository, "x.exe"), resolve(ROOT, "..", "x.exe"));
+  } finally {
+    rmSync(top, { recursive: true, force: true });
+  }
+});
 
 test("S3: a project's mark is read only from inside the project's folder or the work folder", () => {
   const project = resolve("C:\\work\\series");
