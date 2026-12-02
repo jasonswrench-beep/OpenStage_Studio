@@ -11,7 +11,7 @@ that reads or writes a tutorial script, `docs/demo-hook.md` before touching the 
 before touching the guard, the review gate or the publishing package, `docs/ai.md` before touching the AI roles, and
 `docs/batch.md` before touching the queue or the release check, `docs/accessibility-driver.md` before touching the
 accessibility driver, `docs/connector.md` before touching the connector, `docs/release.md` before touching the engine,
-the window's pages, `src/paths.ts` or the installer, `docs/recordings.md` before touching `src/recording/`, and
+the window's pages, `src/paths.ts` or the installer, `docs/updates.md` before touching Studio's own updates, `docs/recordings.md` before touching `src/recording/`, and
 `docs/lecture-format.md` before touching lectures. `TESTING-TODO.md` lists what only Jason can check; `CORE-REQUESTS.md`
 what Studio has asked of the shared core.
 
@@ -29,7 +29,7 @@ is built: the unattended queue and the release check (`docs/batch.md`). Phase 5 
 accessibility-tree driver (`docs/accessibility-driver.md`) and the connector server (`docs/connector.md`); canvas commands
 and direct upload wait (Jason, 2026-11-15). The installer is built (`docs/release.md`): the window does every job, through the
 engine; releases are signed like OpenExplainer's (`docs/code-signing.md`); the first, 0.1.0 alpha 1, is published as a
-pre-release (2026-11-16), and the first full release, 1.0.0, is published (2026-11-27). The development list of 2026-11-15 is built: scripts from recordings
+pre-release (2026-11-16), and the first full release, 1.0.0, is published (2026-11-27); 1.0.1 adds Check for updates (`docs/updates.md`). The development list of 2026-11-15 is built: scripts from recordings
 (C1), a text description track (its voice waits for C5, `CORE-REQUESTS.md`), and lectures.
 
 ## Not in scope

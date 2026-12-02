@@ -1,0 +1,17 @@
+OpenStage Studio 1.0.1
+
+Security fixes:
+- A step in another program's window acts only in the windows that program's videos may name, and only in programs Studio started for the take.
+- A project's product mark is read only from the project's folder or your work folder.
+- Studio looks for the OpenStage programs' demo builds only beside its own source, never beside your work folder.
+- The GPU Voice Pack's folder is checked in one step, and a pack folder another account made or can change is refused.
+
+New:
+- Check for updates, on the Settings page: only when you press it, and only a download signed with Studio's update key is installed.
+- On a busy computer the voice can run on the graphics card through DirectML, part of Windows.
+- Names and short codes such as F6 and H.264 are said, not spelled out.
+- More OpenStage and Prism programs can be recorded in demo mode, and a step can act in another program's window (script format version 4).
+- A project can list words to blur wherever the program shows them.
+
+Your work, settings and downloads stay where they are.
+Full notes: https://github.com/jasonswrench-beep/OpenStage_Studio/releases/tag/v1.0.1

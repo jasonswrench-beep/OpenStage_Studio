@@ -9,8 +9,28 @@
 
 mod engine;
 mod review_scope;
+mod updates;
 
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+
+/// The Updates part of the Settings page (updates.rs, docs/updates.md): what this version is and whether it can check.
+#[tauri::command]
+fn update_state(app: AppHandle) -> serde_json::Value {
+    updates::state(&app, &updates::Feed::built_in())
+}
+
+/// Check for updates: the one request to the update feed, made only when the person presses the button.
+#[tauri::command]
+async fn update_check(app: AppHandle) -> Result<serde_json::Value, String> {
+    updates::check(&app, &updates::Feed::built_in()).await
+}
+
+/// Download and install, after the person confirms: refused while a job runs; the download must match its signature.
+#[tauri::command]
+async fn update_install(app: AppHandle) -> Result<serde_json::Value, String> {
+    let busy = app.state::<engine::Runs>().running();
+    updates::install(&app, &updates::Feed::built_in(), busy).await
+}
 
 fn value_after(args: &[String], name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
@@ -58,8 +78,17 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        // Used only through the three update commands above; the window is given none of the plugin's own permissions.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(engine::Runs::default())
-        .invoke_handler(tauri::generate_handler![engine::run_engine, engine::cancel_engine, engine::allow_workspace])
+        .invoke_handler(tauri::generate_handler![
+            engine::run_engine,
+            engine::cancel_engine,
+            engine::allow_workspace,
+            update_state,
+            update_check,
+            update_install
+        ])
         .setup(move |app| {
             if !sample {
                 let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))

@@ -145,6 +145,8 @@ async function main() {
       saved = JSON.parse(readFileSync(join(process.env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "org.openstage.studio", "studio.json"), "utf8")).monitor;
     } catch {}
     check(saved === screen, `the take screen is set to display ${screen} on the Settings page`);
+    // Not pressed: the check would ask github.com. Its being there says this build carries the update key.
+    check((await u.controls()).some((c) => c.role === "button" && c.name === "Check for updates"), "the Settings page offers Check for updates (this Studio carries its update key)");
     await u.press("Home");
     await waitFor(u, PAGES.Home, 30_000, 500);
 

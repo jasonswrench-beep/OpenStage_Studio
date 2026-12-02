@@ -3,6 +3,18 @@
 Things the build sessions cannot try themselves: a person's eyes and ears, real recordings, a screen reader, a hosted AI
 key's cost, and decisions. Newest round first. Tick or delete an item once done.
 
+## Release 1.0.1 and Check for updates, 2026-12-01
+
+Built: Check for updates on the Settings page, a button and never a timer, installing only a download signed with
+Studio's update key (docs/updates.md). Tested on this computer against a feed on this computer only.
+
+- [ ] **Back up the update key**: the folder `OpenStageStudio-update-key` in your profile folder, and its password (in your
+      password manager). If either is lost, installed Studios can never be updated by the button again.
+- [ ] **With a screen reader**, Settings > Updates: the version line, Check for updates, the result read out, the notes
+      reachable with the keyboard, and the install confirmation closing with Escape.
+- [ ] **The first real update**: once 1.0.2 is published, from an installed 1.0.1, Check for updates, read the notes,
+      install, and see that Studio opens again as 1.0.2 with your work and downloads in place.
+
 ## The GPU Voice Pack, 2026-11-28
 
 Built: Studio checks `%ProgramData%\GPU Voice Pack` at start, shows the one-time note on a computer with an NVIDIA card and
@@ -24,7 +36,8 @@ no pack in use, and the voice uses the pack's `bin` when the folder is kept to t
       call.
 - [ ] With the pack installed from a hub: Studio shows no note, and on a busy computer the voice event names "the graphics
       card (CUDA)" (once the provider question is settled).
-- [ ] With a screen reader: on first start on a computer with an NVIDIA card and no pack, the note is read out once; Tab
+- [ ] With a screen reader (run from the repository; an installed Studio does not show the note until it carries the CUDA
+      provider, Jason 2026-12-01): on first start on a computer with an NVIDIA card and no pack, the note is read out once; Tab
       reaches its Dismiss button; Dismiss puts the focus on the page's heading; the note does not come on the next start.
 
 ## The voice on the graphics card, 2026-11-26

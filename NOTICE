@@ -17,7 +17,8 @@ Rust crates added by OpenStage Studio's own helper (studio-helper/Cargo.toml), b
 - png (https://github.com/image-rs/image-png), MIT OR Apache-2.0, with its own dependencies
   (fdeflate, flate2, miniz_oxide, crc32fast, adler2, simd-adler32, bitflags), each MIT, Apache-2.0, Zlib or a choice of them.
 
-The app's shell is Tauri (https://tauri.app), MIT OR Apache-2.0, with its dialog and file plugins, under the same licences.
+The app's shell is Tauri (https://tauri.app), MIT OR Apache-2.0, with its dialog, file and updater plugins, under the same
+licences. The updater checks an update's signature with minisign-verify (MIT).
 A few of the crates Tauri brings in are under the Mozilla Public License 2.0 (file-level copyleft). They are used unchanged,
 and their source is public:
 - cssparser and cssparser-macros (https://github.com/servo/rust-cssparser)

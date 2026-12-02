@@ -162,13 +162,16 @@ Confirmed by Jason:
   the 24 line Studio is developed on); the voice and the model still download on request. The first release,
   `0.1.0-alpha.1`, is published as a signed pre-release (2026-11-16, commit `fe2033b`; `docs/code-signing.md`). The first full
   release, `1.0.0`, is published and signed (2026-11-27, commit `ef16e6a`), made from `main` with the security fixes
-  of 2026-11-24.
+  of 2026-11-24. `1.0.1` (2026-12-01) carries the fixes of the 2026-12-01 re-review (S1 to S3) and of the GPU Voice Pack
+  recheck (G1, G2), and adds Check for updates on the Settings page: a button, never a timer, installing only a download
+  signed with Studio's update key (`docs/updates.md`; the key is in `OpenStageStudio-update-key` in Jason's profile folder).
 
 1. **Default voice: Kokoro-82M, run natively in the helper** (2026-11-14). Downloaded once with `Get Voice.bat`
    (340 MB, every file checked), then offline. Voice `af_heart` by default; the Windows voices remain as a second engine.
    Details and the licence audit: `docs/voice-models.md`. NVIDIA's CUDA and cuDNN files come only in the optional GPU
    Voice Pack (made in PrismQDA's repository, offered by the hubs), never in Studio's installer; Studio checks the pack's
-   folder before it uses it and shows a one-time note when an NVIDIA card has no pack (2026-11-28, same document).
+   folder before it uses it and shows a one-time note when an NVIDIA card has no pack (2026-11-28, same document); not in
+   an installed Studio until the installer carries ONNX Runtime's CUDA provider (Jason, 2026-12-01).
 2. **First product: OpenStage Author** (2026-11-14).
 3. **Still pictures, not a live recording** (2026-11-14). The take saves a still picture after each change, and the
    video's timing comes from the narration. A program's own animations are not shown; changes appear as cuts.

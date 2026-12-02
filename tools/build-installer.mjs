@@ -3,6 +3,8 @@
 //
 //   node tools/build-installer.mjs            build the setup file (not signed)       (Build Installer.bat)
 //   node tools/build-installer.mjs --sign     build it, and sign every program in it and the setup itself
+//   node tools/build-installer.mjs --sign --updates --notes <file>
+//                                             also sign the setup with the update key and write latest.json (docs/updates.md)
 //
 // What it does, in order:
 //   1. fetches the pinned Node.js (tools/node-runtime.json) into src-tauri/runtime/node, checked by its SHA-256, unless the
@@ -20,7 +22,12 @@
 //      (copied unchanged from OpenExplainer; its top says which settings it needs, which come from the environment and are
 //      never written into the repository). It is release tooling on the publisher's computer, never part of the product;
 //   5. copies the setup to src-tauri/target/release-files/OpenStage-Studio-<RELEASE>-Setup.exe, with its SHA-256 in a
-//      .sha256.txt beside it.
+//      .sha256.txt beside it;
+//   6. with --updates (only with --sign): signs that file, after its code signature and over the exact bytes people
+//      download, with the update key (TAURI_SIGNING_PRIVATE_KEY_PATH names it, TAURI_SIGNING_PRIVATE_KEY_PASSWORD is its
+//      password), bound to RELEASE, and writes latest.json beside it with --notes's text. Before anything is built it
+//      stops if the key, its public half or the password is missing or wrong, or if PUBKEY in src-tauri/src/updates.rs is
+//      not that key's public half: such a Studio would refuse every update.
 // docs/release.md and docs/code-signing.md say how a release is made with it.
 
 import { createHash } from "node:crypto";
@@ -31,7 +38,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The release this build is. Raise it for every release. */
-export const RELEASE = "1.0.0";
+export const RELEASE = "1.0.1";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tauriDir = join(root, "src-tauri");
@@ -130,6 +137,51 @@ function filesIn(folder) {
 
 const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
+/** The public update key built into Studio: PUBKEY in src-tauri/src/updates.rs, or null if it is not found. */
+export function builtInPubkey(source) {
+  const found = /pub const PUBKEY: &str = "([^"]*)";/.exec(source);
+  return found ? found[1] : null;
+}
+
+/** Where a release's setup is downloaded from: its file on the release `v<version>` on github.com. */
+export const setupUrl = (version, name) => `https://github.com/jasonswrench-beep/OpenStage_Studio/releases/download/v${version}/${name}`;
+
+/** The update feed's latest.json for a release (what tauri-plugin-updater reads; docs/updates.md). */
+export function updateManifest({ version, notes, signature, name, date }) {
+  return {
+    version,
+    notes,
+    pub_date: date.toISOString().replace(/\.\d{3}Z$/, "Z"),
+    platforms: { "windows-x86_64": { signature: signature.trim(), url: setupUrl(version, name) } },
+  };
+}
+
+const tauriCli = join(root, "node_modules", "@tauri-apps", "cli", "tauri.js");
+
+/** Check the update key before anything is built: the key, its public half, PUBKEY in updates.rs, the password. */
+function readyToSignUpdates(notesFile) {
+  const key = process.env.TAURI_SIGNING_PRIVATE_KEY_PATH;
+  if (!key || !existsSync(key)) fail("TAURI_SIGNING_PRIVATE_KEY_PATH must name the update key file (tools/make-update-key.ps1 makes it).");
+  if (!existsSync(`${key}.pub`)) fail(`the public half of the update key is not beside it (${key}.pub).`);
+  const built = builtInPubkey(readFileSync(join(tauriDir, "src", "updates.rs"), "utf8"));
+  if (built === null) fail("PUBKEY was not found in src-tauri/src/updates.rs.");
+  if (!built) fail("PUBKEY in src-tauri/src/updates.rs is empty, so this Studio would not check for updates at all (tools/make-update-key.ps1 puts it there).");
+  if (built !== readFileSync(`${key}.pub`, "utf8").trim()) fail("PUBKEY in src-tauri/src/updates.rs is not the public half of the update key; a Studio built like that would refuse every update.");
+  if (!process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD) fail("TAURI_SIGNING_PRIVATE_KEY_PASSWORD is not set: the update key's password is needed.");
+  if (!notesFile || !existsSync(notesFile)) fail(`--updates needs --notes with the release notes for the update feed${notesFile ? ` (${notesFile} is not there)` : ""}.`);
+  const probeDir = mkdtempSync(join(tmpdir(), "openstage-studio-keycheck-"));
+  try {
+    const probe = join(probeDir, "key-check.txt");
+    writeFileSync(probe, "key check\n");
+    const done = spawnSync(process.execPath, [tauriCli, "signer", "sign", "-f", key, probe], { encoding: "utf8", env: process.env });
+    if (done.status !== 0 || !existsSync(`${probe}.sig`)) fail("the update key could not sign with that password (wrong password?); nothing was built.");
+  } finally {
+    rmSync(probeDir, { recursive: true, force: true });
+  }
+  say("  update key, its public half in updates.rs, and the password: ok");
+  return key;
+}
+
 /** Fetch the pinned Node.js, unless it is already here. Only node.exe and its licence are kept. */
 async function fetchNode() {
   const pin = JSON.parse(readFileSync(join(root, "tools", "node-runtime.json"), "utf8"));
@@ -199,7 +251,12 @@ function checkSetup(setup, sign) {
 
 async function main(argv) {
   const sign = argv.includes("--sign");
-  say(`OpenStage Studio ${RELEASE}: building the installer${sign ? " and signing it" : ""}.`);
+  const updates = argv.includes("--updates");
+  const notesAt = argv.indexOf("--notes");
+  const notesFile = notesAt >= 0 ? argv[notesAt + 1] : undefined;
+  say(`OpenStage Studio ${RELEASE}: building the installer${sign ? " and signing it" : ""}${updates ? ", for the update feed" : ""}.`);
+  if (updates && !sign) fail("--updates needs --sign: an update must be code-signed before it is signed with the update key.");
+  const updateKey = updates ? readyToSignUpdates(notesFile) : null;
 
   say("1. Node.js, which runs the engine.");
   await fetchNode();
@@ -226,8 +283,11 @@ async function main(argv) {
     fail("the helper did not build.");
   }
   if (existsSync(bundleDir)) for (const name of readdirSync(bundleDir)) if (name.endsWith("-setup.exe")) rmSync(join(bundleDir, name));
-  const tauri = [join(root, "node_modules", "@tauri-apps", "cli", "tauri.js"), "build", "--config", extraFile];
-  if (run(process.execPath, tauri, { cwd: root, env: rustEnv({ OPENSTAGE_SIGN_METADATA: join(signDir, "metadata.json") }) }) !== 0) {
+  const tauri = [tauriCli, "build", "--config", extraFile];
+  // Tauri is not given the update key: it signs nothing for updates itself (step 6 does, after the code signature).
+  const tauriEnv = rustEnv({ OPENSTAGE_SIGN_METADATA: join(signDir, "metadata.json") });
+  for (const name of ["TAURI_SIGNING_PRIVATE_KEY", "TAURI_SIGNING_PRIVATE_KEY_PATH", "TAURI_SIGNING_PRIVATE_KEY_PASSWORD"]) delete tauriEnv[name];
+  if (run(process.execPath, tauri, { cwd: root, env: tauriEnv }) !== 0) {
     fail("the app or the installer did not build. What Tauri said is above.");
   }
   const setups = existsSync(bundleDir) ? readdirSync(bundleDir).filter((n) => n.endsWith("-setup.exe")) : [];
@@ -254,6 +314,16 @@ async function main(argv) {
   writeFileSync(`${final}.sha256.txt`, `${digest}  ${name}\n`);
   say(`Done: ${final} (${statSync(final).size.toLocaleString("en-US")} bytes)\n  SHA-256 ${digest}`);
   if (!sign) say("  It is not signed: Windows will warn when it is run. It is for checking; a release is built with --sign (docs/code-signing.md).");
+  if (!updateKey) return;
+
+  say("6. The update signature and the update feed.");
+  // The version is written into the signature too, so a Studio refuses it under any other version.
+  const signed = spawnSync(process.execPath, [tauriCli, "signer", "sign", "-f", updateKey, "--app-version", RELEASE, final], { stdio: ["ignore", "ignore", "inherit"], env: process.env });
+  if (signed.status !== 0 || !existsSync(`${final}.sig`)) fail("the update signature could not be made.");
+  const manifest = updateManifest({ version: RELEASE, notes: readFileSync(notesFile, "utf8").trim(), signature: readFileSync(`${final}.sig`, "utf8"), name, date: new Date() });
+  writeFileSync(join(outDir, "latest.json"), JSON.stringify(manifest, null, 2) + "\n");
+  say(`  signed ${name} with the update key (${name}.sig), and wrote latest.json beside it`);
+  say("  After the release is published, put latest.json on the update-feed release (docs/updates.md).");
 }
 
 // Run only when started as a program, not when a test imports it.

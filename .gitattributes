@@ -1,3 +1,6 @@
 # Double-click scripts stay exactly as written (Windows line endings) inside the repository too. People may
 # download a ZIP of the repository, where no conversion happens, and cmd.exe can misread scripts with Unix line endings.
 *.bat -text
+
+# The updater's test files are signed byte for byte; any change to their line endings would break their signature.
+src-tauri/tests/fixtures/update-* -text

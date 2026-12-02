@@ -27,6 +27,13 @@ pub struct Runs {
     children: Mutex<HashMap<u32, u32>>,
 }
 
+impl Runs {
+    /// Whether any job of the engine is running now (an update's installer would close Studio and stop it).
+    pub fn running(&self) -> bool {
+        self.children.lock().map(|c| !c.is_empty()).unwrap_or(true)
+    }
+}
+
 /// No console window for the engine or anything it starts.
 #[cfg(windows)]
 fn quiet(cmd: &mut Command) -> &mut Command {

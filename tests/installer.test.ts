@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 // @ts-expect-error The build tool is plain JavaScript.
-import { folderFlags, missingFrom, namingUserFolder, NEEDED, nvidiaFiles, webviewMode } from "../tools/build-installer.mjs";
+import { builtInPubkey, folderFlags, missingFrom, namingUserFolder, NEEDED, nvidiaFiles, RELEASE, setupUrl, updateManifest, webviewMode } from "../tools/build-installer.mjs";
 // @ts-expect-error The staging tool is plain JavaScript.
 import { resourceMap } from "../tools/stage-app.mjs";
 
@@ -94,4 +94,42 @@ test("the engine's jobs are the ones the window's shell allows, no more and no f
   const rust = (await import("node:fs")).readFileSync(join(ROOT, "src-tauri", "src", "engine.rs"), "utf8");
   const listed = [.../const JOBS: &\[&str\] = &\[([^\]]*)\]/.exec(rust)![1].matchAll(/"([a-z-]+)"/g)].map((m) => m[1]);
   assert.deepEqual([...listed].sort(), [...JOBS].sort());
+});
+
+test("the update feed's file names the release's setup on github.com, with its signature and notes", () => {
+  const m = updateManifest({ version: "1.0.2", notes: "Fixes.", signature: "c2ln\n", name: "OpenStage-Studio-1.0.2-Setup.exe", date: new Date("2026-12-01T10:20:30.456Z") });
+  assert.deepEqual(m, {
+    version: "1.0.2",
+    notes: "Fixes.",
+    pub_date: "2026-12-01T10:20:30Z",
+    platforms: { "windows-x86_64": { signature: "c2ln", url: "https://github.com/jasonswrench-beep/OpenStage_Studio/releases/download/v1.0.2/OpenStage-Studio-1.0.2-Setup.exe" } },
+  });
+  assert.equal(setupUrl(RELEASE, `OpenStage-Studio-${RELEASE}-Setup.exe`).startsWith("https://github.com/jasonswrench-beep/OpenStage_Studio/"), true);
+});
+
+test("the build reads the update key built into Studio, and the shell's feed is on github.com", () => {
+  assert.equal(builtInPubkey('pub const PUBKEY: &str = "abc";'), "abc");
+  assert.equal(builtInPubkey('pub const PUBKEY: &str = "";'), "");
+  assert.equal(builtInPubkey("no key here"), null);
+  const source = readFileSync(join(ROOT, "src-tauri", "src", "updates.rs"), "utf8");
+  assert.notEqual(builtInPubkey(source), null, "updates.rs has PUBKEY");
+  assert.match(source, /pub const ENDPOINT: &str = "https:\/\/github\.com\/jasonswrench-beep\/OpenStage_Studio\/releases\/download\/update-feed\/latest\.json";/);
+  assert.match(source, /format!\("OpenStage-Studio-\{version\}-Setup\.exe"\)/, "the setup's name is the one the build gives it");
+});
+
+test("the window may use Studio's three update commands and none of the updater plugin's own", () => {
+  const cap = JSON.parse(readFileSync(join(ROOT, "src-tauri", "capabilities", "default.json"), "utf8"));
+  for (const p of ["allow-update-state", "allow-update-check", "allow-update-install"]) assert.ok(cap.permissions.includes(p), p);
+  assert.deepEqual(cap.windows, ["main"], "the practice program's window gets none");
+  assert.ok(!cap.permissions.some((p: string) => p.startsWith("updater:")), "no permission of the plugin itself");
+  const build = readFileSync(join(ROOT, "src-tauri", "build.rs"), "utf8");
+  for (const c of ["update_state", "update_check", "update_install"]) assert.ok(build.includes(`"${c}"`), c);
+});
+
+test("the version is the same everywhere a release names it", () => {
+  const conf = JSON.parse(readFileSync(join(ROOT, "src-tauri", "tauri.conf.json"), "utf8"));
+  const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+  const cargo = (dir: string) => /^version = "([^"]+)"/m.exec(readFileSync(join(ROOT, dir, "Cargo.toml"), "utf8"))![1];
+  const server = /serverInfo: \{ name: "openstage-studio", version: "([^"]+)" \}/.exec(readFileSync(join(ROOT, "src", "connector", "server.ts"), "utf8"))![1];
+  assert.deepEqual([conf.version, pkg.version, cargo("src-tauri"), cargo("studio-helper"), server], [RELEASE, RELEASE, RELEASE, RELEASE, RELEASE]);
 });

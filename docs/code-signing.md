@@ -28,7 +28,8 @@ release; it was also installed with a `src\engine\main.ts` planted in the folder
   sessions the owner starts; the owner decides what is committed and what is released.
 - **Privacy.** Studio does not send information to other computers unless the person asks: to download the voice or the
   built-in AI model (after pressing Download), and, only if the person chooses a hosted AI service with their own key, to
-  that service (`docs/ai.md`). The connector listens only to an assistant this person starts on this computer. The
+  that service (`docs/ai.md`), and, from 1.0.1, to ask github.com for a newer Studio when the person presses Check for
+  updates (`docs/updates.md`). The connector listens only to an assistant this person starts on this computer. The
   installer carries the web view's small setup; on a computer that has no web view yet (Windows 11 always has one), that
   setup downloads it from its maker.
 
@@ -37,24 +38,31 @@ release; it was also installed with a `src\engine\main.ts` planted in the folder
 The repository is public, so a release is seen by everyone. The owner is asked first, every time, and nothing is
 published without the owner's yes.
 
-1. Raise `RELEASE` in `tools/build-installer.mjs` to the new version, such as `1.0.1` (and, for a new version, the
-   versions `docs/release.md` lists beside it).
+1. Raise `RELEASE` in `tools/build-installer.mjs` to the new version, such as `1.0.2` (and, for a new version, the
+   versions `docs/release.md` lists beside it; a test checks they agree). Write the notes in
+   `docs/release-notes/<release>.md` (the release page) and `docs/release-notes/<release>.txt` (plain text, what Check for
+   updates shows; `docs/updates.md`).
 2. Run the checks (`Test Everything.bat`, `Check Licences.bat`, `Check Same Video.bat`, and the other acceptance checks),
    then commit everything (as `jasonswrench-beep`, with no Co-Authored-By or "Generated with" lines; `CLAUDE.md`), so the
    working tree is clean. Tag that commit `v<release>` and push the commit and the tag to `main`. The tag comes before
    the build, so it points at the exact commit the build came from.
 3. On the owner's computer, from that tagged commit, signed in to the signing service, with the account's details in the environment
    (the top of `tools/sign_windows.py` names them: `OPENSTAGE_SIGN_ENDPOINT`, `OPENSTAGE_SIGN_ACCOUNT`,
-   `OPENSTAGE_SIGN_PROFILE`, and optionally `OPENSTAGE_SIGN_PUBLISHER`): `node tools/build-installer.mjs --sign`. It stops
+   `OPENSTAGE_SIGN_PROFILE`, and optionally `OPENSTAGE_SIGN_PUBLISHER`): `node tools/build-installer.mjs --sign --updates
+   --notes docs/release-notes/<release>.txt`, which the desktop file `BUILD SIGNED STUDIO RELEASE.bat` runs after checking
+   the checkout is clean at the tag, asking for the update key's password (hidden) and signing in to Azure. It stops
    on any problem: a Node.js that is not the pinned build, a file that names this computer's user folder, an installer
    that would download the web view's setup, a missing file, or a program in the setup that is not signed and timestamped.
-   It writes `src-tauri/target/release-files/OpenStage-Studio-<release>-Setup.exe` and its `.sha256.txt`.
+   It writes `src-tauri/target/release-files/OpenStage-Studio-<release>-Setup.exe` and its `.sha256.txt`, and (with
+   `--updates`) the setup's update signature (`.sig`) and `latest.json`.
 4. Run `Test Installed App.bat` on the signed setup.
 5. Make the release with exactly those two files, on the tag pushed in step 2, titled "OpenStage Studio X.Y.Z" (an
    alpha or beta is a pre-release, titled "OpenStage Studio X.Y.Z alpha N"), with notes in plain words and no em dashes:
    what changed, who signed it, the SHA-256, what has NOT been tried, and the commit.
 6. Check the release: the tag points at the commit, GitHub's own SHA-256 of the setup is the one computed, there are
    exactly two files, it is published (as a pre-release, for an alpha or beta), and a downloaded copy is signed.
+7. Publish the update feed: `latest.json` replaces the one on the `update-feed` release (`docs/updates.md`), so Check for
+   updates offers the new version.
 
 `tools/sign_windows.py` is the OpenStage suite's shared signing script, copied unchanged from OpenExplainer. It is release
 tooling run on the owner's computer, not part of the app (Studio has no Python in it). A change to it is made in every

@@ -1,10 +1,11 @@
 // Settings for this computer: where a person's work goes, which display takes use, where OpenStage Author's program is,
-// and their own blocklist of names that must never appear in a video.
+// their own blocklist of names that must never appear in a video, and Studio's own updates (updates.ts).
 
 import type { Page } from "../context.ts";
 import { allowWorkspace } from "../engine.ts";
 import { button, el, heading, resultLine, selectField, textField } from "../ui.ts";
 import { act, chooseFile, chooseFolder } from "./common.ts";
+import { updatesPart } from "./updates.ts";
 
 export const settings: Page = {
   id: "settings",
@@ -48,6 +49,7 @@ export const settings: Page = {
         if (r) blockResult.set(r.made ? `Started your blocklist: ${r.path}. Open it in a text editor and add names under each category.` : `Your blocklist is ${r.path}. Open it in a text editor to add names.`, "good");
       }, { quiet: true })),
       blockResult.el,
+      ...(await updatesPart()),
     );
   },
 };
