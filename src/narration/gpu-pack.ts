@@ -33,9 +33,13 @@ export function readGpuPack(events: { event: string; [key: string]: unknown }[])
  * The note to show, or null: only on a computer with an NVIDIA card, only while the pack is not in use, and only once
  * (`shown` is whether it was ever shown on this computer). A pack that is there but refused counts as missing, as it does
  * in the hubs, which offer to install it again.
+ *
+ * Never in an installed Studio for now (`installedStudio`; Jason, 2026-12-01, for 1.0.1): the voice there can use the pack
+ * only with ONNX Runtime's CUDA provider beside the helper, which the installer does not carry yet (TESTING-TODO.md), so the
+ * pack would not make it faster. Not shown means not recorded as shown, so the note still comes once when it would help.
  */
-export function gpuPackNote(state: GpuPack, shown: boolean): string | null {
-  return state.nvidia && state.pack.state !== "installed" && !shown ? GPU_PACK_NOTE : null;
+export function gpuPackNote(state: GpuPack, shown: boolean, installedStudio = false): string | null {
+  return state.nvidia && state.pack.state !== "installed" && !shown && !installedStudio ? GPU_PACK_NOTE : null;
 }
 
 /** Ask the helper. Without a helper, or if it fails, there is no card and no pack as far as the note goes. */

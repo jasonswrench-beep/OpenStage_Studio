@@ -150,7 +150,9 @@ as redistributable, with NVIDIA's licence notice); Studio does not build it and 
   refused), the window shows "For faster voices, install the GPU Voice Pack from the Hub." once on this computer, read out
   through the status line, with a Dismiss button that puts the focus on the page's heading. It is recorded as shown
   (`gpuPackNoteShown` in `studio.json`, or `local-settings.json` in the repository) when it is shown, so it never comes
-  again.
+  again. **An installed Studio does not show it yet** (Jason, 2026-12-01, for 1.0.1): its voice can use the pack only with
+  ONNX Runtime's CUDA provider beside the helper, which the installer does not carry yet, so the pack would not make it
+  faster. It is not recorded as shown there, so it comes once in the release that carries the provider.
 - **Not yet decided: ONNX Runtime's CUDA provider.** CUDA in Studio also needs `onnxruntime_providers_cuda.dll` (94 MB) and
   `onnxruntime_providers_shared.dll` (11 KB) beside the helper. They are ONNX Runtime's (MIT), not NVIDIA's, and must be
   the very ONNX Runtime version the helper is built with. Studio's installer carries neither, so an installed Studio with

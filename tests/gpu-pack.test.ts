@@ -25,6 +25,8 @@ test("the note shows once, only with an NVIDIA card, and only while the pack is 
   assert.equal(gpuPackNote(missing, true), null, "already shown on this computer");
   assert.equal(gpuPackNote({ nvidia: false, pack: { state: "missing" } }, false), null, "no NVIDIA card");
   assert.equal(gpuPackNote({ nvidia: true, pack: { state: "installed", version: "1.0.0", folder: "x" } }, false), null, "the pack is in use");
+  assert.equal(gpuPackNote(missing, false, true), null, "never in an installed Studio until it carries the CUDA provider");
+  assert.equal(gpuPackNote(missing, false, false), GPU_PACK_NOTE, "run from the repository, it still shows");
   // A pack another account could change is not used, so it counts as missing, as in the hubs.
   assert.equal(gpuPackNote({ nvidia: true, pack: { state: "refused", why: "x" } }, false), GPU_PACK_NOTE);
 });

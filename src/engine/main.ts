@@ -339,7 +339,7 @@ const jobs: Record<string, (a: Args) => Promise<unknown>> = {
     // Run from the repository, this computer's settings are in local-settings.json (as for set-settings).
     const file = installed() ? studioSettingsFile() : join(appRoot(), "local-settings.json");
     const s = readStudioSettings(file);
-    const note = gpuPackNote(state, s.gpuPackNoteShown === true);
+    const note = gpuPackNote(state, s.gpuPackNoteShown === true, installed());
     if (note) writeStudioSettings({ ...s, gpuPackNoteShown: true }, file);
     return { ...state, note };
   },
