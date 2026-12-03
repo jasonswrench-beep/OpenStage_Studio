@@ -53,6 +53,27 @@ export function prismqdaExe(_root: string, env: NodeJS.ProcessEnv = process.env)
   return places.find((p): p is string => !!p && existsSync(p)) ?? null;
 }
 
+/** Prism Reference Manager's window with the demo hook: where PRISM_REFERENCE_MANAGER_EXE says, else a build of its branch
+ * `studio-demo-hook` beside this repository (its own checkout, PrismReferenceManager-demo). The installed program has no hook, so it is
+ * never used. Null if none is there. */
+export function referenceManagerExe(_root: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  const places = [env.PRISM_REFERENCE_MANAGER_EXE, besideRepository(env, "PrismReferenceManager-demo/target/release/prism-reference-manager.exe")];
+  return places.find((p): p is string => !!p && existsSync(p)) ?? null;
+}
+
+/** The stages Prism Reference Manager's demo mode loads (each a library, its settings and the files its boxes offer), made by the
+ * Prism Reference Manager course's tools: where PRISM_REFERENCE_MANAGER_STAGES says, else the course folder beside this repository. */
+export function referenceManagerStages(env: NodeJS.ProcessEnv = process.env): string | null {
+  const places = [env.PRISM_REFERENCE_MANAGER_STAGES, besideRepository(env, "Training Videos/Prism Reference Manager/stages")];
+  return places.find((p): p is string => !!p && existsSync(p)) ?? null;
+}
+
+/** Prism Reference Manager shows its libraries' folders (Settings, New library), so its take workspace is in the Public Documents
+ * folder, the same on every computer, and never names the person. PRISM_REFERENCE_MANAGER_WORKSPACE says otherwise. */
+function referenceManagerWorkspace(): string {
+  return process.env.PRISM_REFERENCE_MANAGER_WORKSPACE ?? join(process.env.PUBLIC ?? "C:/Users/Public", "Documents", "Prism References");
+}
+
 /** OpenStage Assess's window with the demo hook: where OPENSTAGE_ASSESS_EXE says, else a build of OpenAssess's branch `studio-demo-hook`
  * beside this repository (its own checkout, openassess-demo). The installed OpenAssess has no hook, so it is never used. Null if none
  * is there. */
@@ -521,6 +542,43 @@ export const PROGRAMS: ProgramEntry[] = [
       { pattern: "**", about: "a control on a page or in a window that opens later: by its element id (pane-sources, the Documents pane) or, for an item of a list or tree, the id of the part it is in, item and its key (codebook-tree.item.12), or by its place: the id of the part it is in, its group, its kind and its number there" },
     ],
     notes: "In demo mode no Windows box ever opens: a box for choosing a file answers at once with the next file of the workspace's Files folder for that kind (Files/documents, Files/image, Files/media, Files/reference, Files/web, Files/email; a folder there is offered as several files at once), a folder to import is the next of Files/folder, a project is saved in the workspace's Projects, and a file in its Exports. Open project opens the demo project opened last; the project to merge on the Team page is the next of Files/packets (Jordan's coded packet). Check for updates acts as if the offline lock were on, and the program never hands itself to a PrismQDA the person has open. The coder is the invented Riley. The clock stands still in demo mode (18 March 2026, 14:30 UTC).",
+  },
+  {
+    id: "prism-reference-manager",
+    name: "Prism Reference Manager",
+    launch(root, endpoint, token, monitor) {
+      const exe = referenceManagerExe(root);
+      if (!exe) throw new Error("Prism Reference Manager with the demo hook was not found. Build its branch studio-demo-hook (in the PrismReferenceManager-demo checkout's app folder: node <Tauri CLI> build --no-bundle), or set PRISM_REFERENCE_MANAGER_EXE.");
+      const stages = referenceManagerStages();
+      if (!stages) throw new Error("The stages of Prism Reference Manager were not found (the course folder's stages), or set PRISM_REFERENCE_MANAGER_STAGES.");
+      // A clean workspace for this take, always at the same place. The program keeps its settings, the stage's libraries, the files its
+      // boxes offer and every file it saves there. The last start's library can still be held for a moment while it ends.
+      const workspace = referenceManagerWorkspace();
+      rmSync(workspace, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+      mkdirSync(workspace, { recursive: true });
+      return { exe, args: ["--demo-hook", endpoint, "--demo-token", token, "--demo-workspace", workspace, "--demo-stages", stages, "--monitor", String(monitor)] };
+    },
+    windowTitle: "Prism Reference Manager (demo mode)",
+    // The stages are made by the Prism Reference Manager course's tools/make-stages.mjs, from the invented Teaching Library of the
+    // program's user guide: made-up authors, journals and DOIs (10.5555, the test prefix).
+    demos: [
+      { name: "none", about: "No library open: the welcome page. Nothing in the workspace." },
+      { name: "starter", about: "My Library open on Projects: one project (Feedback in online courses, manuscript Timing of feedback in short courses, APA 7), no sources yet." },
+      { name: "starter-import", about: "My Library as in starter, on the Library page; the box for a bibliographic file answers with teaching-sources.ris (18 sources)." },
+      { name: "starter-paste", about: "My Library as in starter, on the Library page, for adding sources by hand and by pasting." },
+      { name: "imported", about: "My Library with the 18 teaching sources imported; the box for a bibliographic file answers with methods-sources.bib (holds a duplicate of the Marlow and Quill article)." },
+      { name: "teaching", about: "The Teaching Library on the Library page: 28 invented sources, two projects (Feedback in online courses, Study habits review), three collections, labels To read and Key source, ratings, PDFs attached to five sources, three notes, one source in the trash, a duplicate Marlow and Quill article. The bibliographic box answers with extra-sources.json." },
+      { name: "teaching-projects", about: "The Teaching Library as in teaching, opened on the Projects page." },
+      { name: "teaching-pdfs", about: "The Teaching Library without its PDFs; the PDF box answers with a folder holding the Marlow-Quill, Reading-notes and Veltman PDFs, all three chosen at once, the folder box with a folder of all seven PDFs, the attach box with the Ashgrove PDF." },
+      { name: "teaching-scan", about: "The Teaching Library; the PDF and attach boxes answer with a scanned page that has no text." },
+      { name: "copies", about: "The Teaching Library on Projects: a citation copied for the Study habits manuscript, (Veltman, 2023), has since changed to (Veltman, 2023a) because a second Veltman 2023 paper joined the manuscript." },
+      { name: "teaching-backup", about: "The Teaching Library; the backup box answers with Teaching Library backup 2026-03-16.zip, made from the same library." },
+    ],
+    // Prism Reference Manager names its controls from its own words in demo mode (ui/js/demonames.js on its studio-demo-hook branch).
+    appearing: [
+      { pattern: "**", about: "a control, by where it is and its words: menu.file and menu.file.<item>, nav.<page>, context, status.*, dialog.<window title>.<words>, palette.*, toast.*, or <page>.<words> (library.add-source); the second of two alike ends in .2. Run the course's tools/controls.ts to see the names on screen." },
+    ],
+    notes: "Five menus (menu.file, menu.edit, menu.view, menu.tools, menu.help; their items menu.<menu>.<words>), the navigation down the left (nav.projects, nav.library, nav.reader, nav.notes, nav.cite, nav.connections, nav.settings, nav.help), the context bar (ctx-project, ctx-manuscript, ctx-style) and the status bar. In demo mode no Windows box ever opens: a box for choosing a file answers with the next file of the stage's Files/<kind> (bib, pdf, any, json, csl, backup), a folder of PDFs is the next of Files/pdf-folder, a folder to watch the next of Files/watch, a library's folder is the workspace's Libraries, and a file is saved in the workspace's Exports. The clipboard is the program's own. Online lookups are off and nothing runs by itself (no backups, health checks or update checks). The clock stands still (18 March 2026, 14:30 UTC).",
   },
   {
     id: "openstage-assess",
