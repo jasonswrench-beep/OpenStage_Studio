@@ -7,7 +7,7 @@
 //!
 //! * `{"cmd":"attach","window":"<part of the title>"}`: find the window (again, after the program was restarted).
 //! * `{"cmd":"list"}`: every control in the window: automation id, name, role, place, and state.
-//! * `{"cmd":"do","key":{...},"action":"invoke"|"focus"|"setValue"|"append"|"choose","value":"..."}`: work one control, found by
+//! * `{"cmd":"do","key":{...},"action":"invoke"|"focus"|"setValue"|"append"|"choose"|"scrollIntoView","value":"..."}`: work one control, found by
 //!   `{"id":"<automation id>"}` or `{"role":"button","name":"Save lesson"}`.
 //! * `{"cmd":"focused"}`: the control with the keyboard focus, if it is in the window.
 //!
@@ -286,9 +286,13 @@ mod win {
                 }
             }
             let words = key.id.clone().map(|i| format!("\"{i}\"")).unwrap_or_else(|| format!("the {} called \"{}\"", key.role.as_deref().unwrap_or("control"), key.name.as_deref().unwrap_or("")));
-            // A control on screen first; any match otherwise.
-            matches.sort_by_key(|(_, shown)| !*shown);
-            matches.into_iter().next().map(|(e, _)| e).ok_or_else(|| format!("There is no control {words} in the window."))
+            // The last one on screen (a window or panel that opened over the others comes later in the tree, and the window's own
+            // title bar, with its Close button, comes first); any match otherwise. The driver chooses the same way.
+            let last_shown = matches.iter().rposition(|(_, shown)| *shown);
+            match last_shown {
+                Some(i) => Ok(matches.swap_remove(i).0),
+                None => matches.into_iter().next().map(|(e, _)| e).ok_or_else(|| format!("There is no control {words} in the window.")),
+            }
         }
 
         pub fn act(&self, key: &Key, action: &str, value: Option<&str>) -> Result<Value, String> {
@@ -316,6 +320,11 @@ mod win {
                     }
                     "choose" => self.choose(&el, value.unwrap_or(""))?,
                     "invoke" => self.press(&el)?,
+                    "scrollIntoView" => {
+                        // A control further down a long page: the program scrolls it into view, as a person scrolls to it.
+                        let p: IUIAutomationScrollItemPattern = el.GetCurrentPatternAs(UIA_ScrollItemPatternId).map_err(|_| "The control cannot be scrolled into view.".to_string())?;
+                        p.ScrollIntoView().map_err(|e| format!("The control could not be scrolled into view: {e}"))?;
+                    }
                     other => return Err(format!("\"{other}\" is not something the accessibility driver does.")),
                 }
             }

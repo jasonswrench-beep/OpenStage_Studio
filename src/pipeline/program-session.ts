@@ -16,7 +16,7 @@ export interface ProgramSession {
   hook: Hook;
   hello: Hello;
   driver: Driver;
-  /** For steps in another program's window (with the hook only). */
+  /** For steps in another program's window. */
   outside?: Outside;
   close(): Promise<void>;
 }
@@ -58,13 +58,23 @@ async function openAccessible(root: string, programId: string, monitor: number, 
   const program = findProgram(programId);
   const first = program.demos?.[0]?.name;
   if (!first) throw new Error(`${program.name} lists no demo projects to start with (src/pipeline/programs.ts).`);
+  // The programs a script works in beside this one (Capture Express's Tea Timer) open first, so the program opens in front of them.
+  const outside = new OutsideHands(root, program.id);
+  let companions: { close(): void } | null = null;
   const d = new AccessibilityDriver(root, program, monitor, log);
-  try {
-    await d.launch(first);
-    const hello = await d.send<Hello>({ cmd: "hello" });
-    return { program, hook: d, hello, driver: "accessibility", close: () => d.close() };
-  } catch (e) {
+  const end = async () => {
     await d.close();
+    companions?.close();
+    await outside.close();
+  };
+  try {
+    companions = await openCompanions(program, root, monitor, log, outside);
+    await d.launch(first);
+    if (d.pid) outside.allow(d.pid);
+    const hello = await d.send<Hello>({ cmd: "hello" });
+    return { program, hook: d, hello, driver: "accessibility", outside, close: end };
+  } catch (e) {
+    await end();
     throw e;
   }
 }

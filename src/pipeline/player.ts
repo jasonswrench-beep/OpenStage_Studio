@@ -173,7 +173,8 @@ export async function play(given: Script, hook: Hook, camera: Camera, options: P
     // No hover look without the mouse (as with the accessibility driver): the pointer arrives over the control as it is.
     out.hover = await shot();
     if (step.action === "click") {
-      if (hello.hookVersion >= 11) {
+      // The accessibility driver (version 0) passes it on to a program that reads Studio's clicks (ProgramEntry.clicksFile).
+      if (hello.hookVersion >= 11 || hello.hookVersion === 0) {
         const [x, y, w, h] = c.rect;
         await hook.send({ cmd: "outsideClick", x: Math.round(x + w / 2), y: Math.round(y + h / 2), window: c.window, ...(c.name ? { label: c.name } : {}) });
       }
@@ -212,7 +213,8 @@ export async function play(given: Script, hook: Hook, camera: Camera, options: P
     // A control below or above what shows is scrolled into view first, as a person scrolls to it before reaching for it or before
     // the viewer is shown it (hook version 10). Without this, a step acted on a control out of sight and the video showed nothing.
     const toReveal = step.action === "open" ? undefined : step.action === "wait" ? calloutId : (step.target ?? calloutId);
-    if (toReveal && hello.hookVersion >= 10) {
+    // The accessibility driver (hook version 0) scrolls a control into view all at once, and says the amount was 0.
+    if (toReveal && (hello.hookVersion >= 10 || hello.hookVersion === 0)) {
       const { amount } = await hook.send<{ amount: number }>({ cmd: "reveal", id: toReveal });
       if (amount) {
         const pieces = options.scrollPieces ?? 6;

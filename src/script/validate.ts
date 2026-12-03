@@ -200,7 +200,6 @@ export function validateScript(input: unknown, options: ValidateOptions = {}): V
             err(`${at}.window`, allowed.length ? `A step may act only in these other windows of this program's videos: ${allowed.join(", ")}.` : "This program's videos have no steps in other windows.");
           }
         }
-        if (accessible) err(`${at}.window`, "A step in another program's window goes with the hook, not the accessibility driver.");
         if (!["click", "type", "wait"].includes(action as string)) err(`${at}.action`, "A step in another program's window is a click, typing or a wait: it never uses the real keyboard or mouse.");
         for (const k of ["words", "caret", "repeat", "callout"]) {
           if (step[k] !== undefined) err(`${at}.${k}`, `${k} does not go with a step in another program's window.`);

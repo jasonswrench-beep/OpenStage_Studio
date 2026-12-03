@@ -384,20 +384,31 @@ async function recordTake(script: Script, pictureDir: string, helper: string, mo
 
 /** A take through the accessibility driver: the program runs without its hook, started with the script's demo project. */
 async function recordAccessibleTake(script: Script, program: ProgramEntry, pictureDir: string, helper: string, monitor: number, log: (s: string) => void): Promise<TakeLog> {
+  // The programs the take works in beside this one (Capture Express's Tea Timer) open first, so the program opens in front of them.
+  const hands = new OutsideHands(appRoot(), program.id);
+  let companions: { close(): void } | null = null;
   const driver = new AccessibilityDriver(appRoot(), program, monitor, log);
   let session: TakeSession | null = null;
   try {
+    companions = await openCompanions(program, appRoot(), monitor, log, hands);
     await driver.launch(script.startState.demoProject);
-    session = new TakeSession(helper, program.windowTitle, FRAME);
+    if (driver.pid) hands.allow(driver.pid);
+    const filmScreen = program.film === "screen";
+    session = new TakeSession(helper, program.windowTitle, FRAME, filmScreen ? "screen" : "window");
     const ready = await session.ready();
-    log(`Recording the window "${ready.window}" (${ready.windowWidth} by ${ready.windowHeight}) through the accessibility driver.`);
+    const display = Array.isArray(ready.display) ? (ready.display as [number, number, number, number]) : null;
+    if (filmScreen && display) log(`Recording the whole display the window "${ready.window}" is on (${display[2]} by ${display[3]}) through the accessibility driver.`);
+    else log(`Recording the window "${ready.window}" (${ready.windowWidth} by ${ready.windowHeight}) through the accessibility driver.`);
     log("Letting the program finish starting.");
     await new Promise((r) => setTimeout(r, WARM_UP_MS));
     const s = session;
-    return await play(script, driver, { grab: async () => (await s.grab(pictureDir)).hash }, { frame: FRAME, log });
+    const film = filmScreen && display ? { kind: "screen" as const, display } : { kind: "window" as const };
+    return await play(script, driver, { grab: async () => (await s.grab(pictureDir)).hash }, { frame: FRAME, log, outside: hands, film });
   } finally {
     await session?.stop().catch(() => session?.kill());
     await driver.close();
+    companions?.close();
+    await hands.close();
   }
 }
 

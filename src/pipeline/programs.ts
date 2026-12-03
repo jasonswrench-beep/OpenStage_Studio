@@ -69,6 +69,30 @@ export function captureExe(_root: string, env: NodeJS.ProcessEnv = process.env):
   return places.find((p): p is string => !!p && existsSync(p)) ?? null;
 }
 
+/** OpenStage Capture Express with demo mode: where OPENSTAGE_CAPTURE_EXPRESS_EXE says, else a build of its branch `studio-demo` beside this
+ * repository (its own checkout, openstage-capture-express-demo). The installed Express has no demo mode, so it is never used. Null if
+ * none is there. */
+export function captureExpressExe(_root: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  const places = [env.OPENSTAGE_CAPTURE_EXPRESS_EXE, besideRepository(env, "openstage-capture-express-demo/target/release/openstage-capture-express.exe")];
+  return places.find((p): p is string => !!p && existsSync(p)) ?? null;
+}
+
+/** The stages Capture Express's demo mode starts from (guides, settings and offered files), made by the OpenStage Capture Express
+ * course's tools: where OPENSTAGE_CAPTURE_EXPRESS_STAGES says, else the course folder beside this repository. */
+export function captureExpressStages(env: NodeJS.ProcessEnv = process.env): string | null {
+  const places = [env.OPENSTAGE_CAPTURE_EXPRESS_STAGES, besideRepository(env, "Training Videos/OpenStage Capture Express/stages")];
+  return places.find((p): p is string => !!p && existsSync(p)) ?? null;
+}
+
+/** The take workspace of Capture Express's demo mode, always at the same place, so two takes look the same. */
+/** Capture Express shows its folders' full paths (Settings, the line at the bottom after an export), so its take workspace is in
+ * Windows' shared Documents folder, under a name that belongs to the made-up program: a viewer sees an ordinary path and nothing of
+ * the computer the take was made on. The program empties it only when it holds its own mark file. OPENSTAGE_CAPTURE_EXPRESS_WORKSPACE
+ * overrides it. */
+function captureExpressWorkspace(): string {
+  return process.env.OPENSTAGE_CAPTURE_EXPRESS_WORKSPACE ?? join(process.env.PUBLIC ?? "C:/Users/Public", "Documents", "Tea guides");
+}
+
 /** The names of one recording's controls in Prism Transcribe, by the slug of its label (INT-01 is int-01). */
 function transcribeFile(slug: string, label: string): { pattern: string; about: string }[] {
   return [
@@ -107,6 +131,10 @@ export interface ProgramEntry {
   /** Other programs a take or a rehearsal opens first, on the take display, and closes afterward: the made-up programs a tutorial
    * works in beside the program itself (OpenStage Capture's Tea Timer). Each is waited for by part of its window's title. */
   companions?(root: string, monitor: number): { name: string; exe: string; args: string[]; windowTitle: string }[];
+  /** For the accessibility driver: a file the program reads the clicks a script makes in another program's window from, one JSON
+   * line each ({"x":..,"y":..,"window":..,"label":..}, desktop pixels), written just before the click is made. This is how a program
+   * that records clicks in other programs (OpenStage Capture Express) learns of a click Studio makes without the real mouse. */
+  clicksFile?(root: string): string;
 }
 
 /** Tea Timer, the made-up program OpenStage Capture's course captures (a small program of the course's own): where OPENSTAGE_TEA_TIMER_EXE
@@ -610,6 +638,45 @@ export const PROGRAMS: ProgramEntry[] = [
       { pattern: "**", about: "any other control, by its area (bar, tree, page, props, status) and its accessible name in small letters with hyphens" },
     ],
     notes: "The program's window says OpenExplainer; the course calls it OpenStage Capture. The menus are menu.file, menu.chapters, menu.insert, menu.write, menu.book, menu.view, menu.review, menu.tools and menu.help; a command shows only after its menu's name is clicked. The navy bar holds the project's name (bar.name, words for a callout), the search and the Save, Capture, Check and Export buttons; a callout on the navy bar needs a light color, such as #FFD23F. In demo mode no Windows box ever opens: a box for choosing files answers at once with the next file the stage offers for it, a file is saved into the take's Documents folder with no dialog, Check for updates asks nothing, and the Capture window lists only the made-up program Tea Timer's windows. Tea Timer is open behind the program from the start, on a plain background that fills the take display. While it captures, the program hides its own window and the take films the whole display, so the video shows Tea Timer, the Cancel window (top right, with Wait before capturing) and the Stop window of click by click. Steps in Tea Timer, the Stop window (\"OpenExplainer is capturing clicks\") or the Cancel window (\"OpenExplainer is capturing\") have window set to that title and name their control by fallback role and name: Tea Timer's buttons are Settings, Start, Stop and Reset, its list items Black tea, Green tea, Oolong, White tea and Herbal tea; its Settings window is \"Tea Timer Settings\". Its clock does not count down in a take.",
+  },
+  {
+    id: "openstage-capture-express",
+    name: "OpenStage Capture Express",
+    // Express is drawn by its own toolkit, not the browser engine, so it has no demo-mode hook: Studio works it through the accessibility
+    // driver (launchPlain). Its demo mode (branch studio-demo) is started by the flags below.
+    launch() {
+      throw new Error("OpenStage Capture Express has no demo-mode hook. Its scripts use the accessibility driver (\"driver\": \"accessibility\").");
+    },
+    launchPlain(_root, monitor, demo) {
+      const exe = captureExpressExe(_root);
+      if (!exe) throw new Error("OpenStage Capture Express with demo mode was not found. Build its branch studio-demo (cargo build --release in the openstage-capture-express-demo checkout beside this repository), or set OPENSTAGE_CAPTURE_EXPRESS_EXE.");
+      const stages = captureExpressStages();
+      if (!stages) throw new Error("The stages of OpenStage Capture Express were not found (the course folder's stages), or set OPENSTAGE_CAPTURE_EXPRESS_STAGES.");
+      const stage = join(stages, demo);
+      if (!/^[a-z0-9-]+$/.test(demo) || !existsSync(stage)) throw new Error(`There is no stage "${demo}" for OpenStage Capture Express in ${stages}.`);
+      // Express empties the workspace itself, and only a folder it marked as its own, then copies the stage in.
+      return { exe, args: ["--studio-demo", "--demo-stage", stage, "--demo-workspace", captureExpressWorkspace(), "--demo-monitor", String(monitor)] };
+    },
+    clicksFile() {
+      return join(captureExpressWorkspace(), "studio-clicks.jsonl");
+    },
+    windowTitle: "OpenStage Capture Express",
+    // Capture Express turns itself into a small capture bar beside the program it captures, so the take films the whole take display.
+    // In demo mode it fills that display (maximised) and stays in front of Tea Timer.
+    film: "screen",
+    companions(root, monitor) {
+      const exe = teaTimerExe(root);
+      if (!exe) throw new Error("Tea Timer was not found. Build it with Build Tea Timer.bat in the OpenStage Capture course folder, or set OPENSTAGE_TEA_TIMER_EXE.");
+      return [{ name: "Tea Timer", exe, args: ["--screen", String(monitor), "--backdrop", "--still"], windowTitle: "Tea Timer" }];
+    },
+    // The stages are made by the OpenStage Capture Express course's tools/stages.mjs: guides of the made-up program Tea Timer.
+    demos: [
+      { name: "empty", about: "No guides yet: Home shows the example guide How to submit an assignment (made up, five steps, not saved)." },
+      { name: "tea-guides", about: "Four guides of the made-up program Tea Timer, made by the program itself: Start an herbal tea (two steps), Brew a cup of green tea (four steps, with descriptions), Make a pot of black tea (three steps) and Brew oolong and start again (four steps)." },
+      { name: "green-guide", about: "One guide, Brew a cup of green tea (four steps, with descriptions)." },
+      { name: "with-copy", about: "The four Tea Timer guides, and a copy saved as one file, Choosing a tea.osguide.zip, that a box for choosing a file offers." },
+    ],
+    notes: "Worked through Windows' accessibility interface: every control is named by role and name (fallback), such as { \"role\": \"button\", \"name\": \"Start capturing\" }. Menus show their commands only after the menu's name is clicked. In demo mode the window fills the take display, the guides, exports and settings are in the take's workspace, the list of windows to capture holds only Tea Timer's, the whole screen is the take display (called Display 1), and a box for choosing a file or folder answers at once from the stage. Clicks in Tea Timer (steps with window \"Tea Timer\") reach a running capture as real clicks would. Keys and scrolling cannot be used.",
   },
 ];
 

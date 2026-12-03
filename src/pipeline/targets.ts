@@ -12,9 +12,9 @@ export function keyOf(id: string): { id?: string; role?: string; name?: string }
 }
 
 /** The script with every step that names its control by role and name given an id the player can pass along. Scripts
- * for the hook are returned as they are. */
+ * for the hook are returned as they are, and so are steps in another program's window, which are found there. */
 export function accessibleScript(script: Script): Script {
   if (script.driver !== "accessibility") return script;
-  const fill = (s: Step): Step => (s.target || !s.fallback?.name ? s : { ...s, target: fallbackId(s.fallback.role, s.fallback.name) });
+  const fill = (s: Step): Step => (s.target || s.window !== undefined || !s.fallback?.name ? s : { ...s, target: fallbackId(s.fallback.role, s.fallback.name) });
   return { ...script, steps: script.steps.map(fill) };
 }

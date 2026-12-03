@@ -8,12 +8,18 @@
 // Without the hook a program's own effects are not held still, so a take is the same to the eye, not to the pixel.
 
 import { spawn, type ChildProcess } from "node:child_process";
+import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import type { Command, ControlInfo, Hello } from "../../demo-hook/protocol.ts";
 import { helperPath } from "./helper.ts";
 import { fallbackId, keyOf } from "./targets.ts";
 import type { Hook } from "./player.ts";
 import { demoEnvironment, type ProgramEntry } from "./programs.ts";
+
+/** The bands of the window that do not count as showing a control, for reveal: the bars at the top and the status line at the
+ * bottom of a program such as OpenStage Capture Express. */
+const REVEAL_TOP = 180;
+const REVEAL_BOTTOM = 70;
 
 
 interface UiaControl {
@@ -117,7 +123,9 @@ export class AccessibilityDriver implements Hook {
     const k = keyOf(id);
     const { viewport, controls } = await this.controls();
     const matches = controls.filter((c) => (k.id ? c.id === k.id : (!k.role || c.role === k.role) && c.name.replace(/\s+/g, " ").toLowerCase() === (k.name ?? "").replace(/\s+/g, " ").trim().toLowerCase()));
-    const control = matches.find((c) => c.visible) ?? matches[0];
+    // With several alike, the last one shown: a window or panel that opened over the others comes later in the tree, and the
+    // window's own title bar (its Close button) comes first.
+    const control = matches.filter((c) => c.visible).at(-1) ?? matches[0];
     if (!control) throw new Error(`There is no control ${k.id ? `"${k.id}"` : `${k.role ?? "control"} called "${k.name}"`} in the window.`);
     return { viewport, control };
   }
@@ -177,15 +185,42 @@ export class AccessibilityDriver implements Hook {
         throw new Error("The accessibility driver cannot press keys (it never uses the real keyboard). Use a click or typing step instead.");
       case "scroll":
         throw new Error("The accessibility driver cannot scroll yet.");
-      case "reveal":
-        // Never sent: the driver says hook version 0, and the player asks only a hook of version 10 or later.
-        throw new Error("The accessibility driver cannot scroll yet.");
+      case "reveal": {
+        // A control further down a long page (or above it): the program scrolls it into view through Windows' accessibility
+        // interface, all at once, since the driver never turns the real mouse wheel. A control already in full view is left
+        // alone. The band at the top (the program's own bars) and at the bottom (its status line) do not count as in view.
+        const { viewport, control } = await this.find(command.id);
+        const [, y, , h] = control.rect;
+        const inView = control.visible && h > 0 && y >= REVEAL_TOP && y + h <= viewport[1] - REVEAL_BOTTOM;
+        if (inView || command.amount !== undefined) return { amount: 0 } as T;
+        try {
+          await act(command.id, "scrollIntoView");
+          await new Promise((r) => setTimeout(r, 400));
+        } catch {
+          // A control the program draws itself may not offer it (or may say it is hidden while it shows): the step goes on, and
+          // fails only if the control cannot be worked.
+        }
+        return { amount: 0 } as T;
+      }
       case "text":
         throw new Error("The accessibility driver does not report the text on screen; the frame scan reads the pictures.");
-      case "outsideClick":
-        // Steps in another program's window go with the hook (the validator refuses them here), so there is nothing to record.
-        return { recorded: false } as T;
+      case "outsideClick": {
+        // A program that records clicks in other programs reads them from its clicks file (ProgramEntry.clicksFile); any other has
+        // nothing to record.
+        const file = this.program.clicksFile?.(this.root);
+        if (!file) return { recorded: false } as T;
+        appendFileSync(file, JSON.stringify({ x: command.x, y: command.y, window: command.window, ...(command.label ? { label: command.label } : {}) }) + "\n");
+        // The program polls the file: give it a moment to note the click before the control reacts.
+        await new Promise((r) => setTimeout(r, 120));
+        return { recorded: true } as T;
+      }
     }
+  }
+
+  /** The program's process id, once it is started (for steps in another program's window, which may act only in programs Studio
+   * started). */
+  get pid(): number | undefined {
+    return this.app?.pid;
   }
 
   async close(): Promise<void> {

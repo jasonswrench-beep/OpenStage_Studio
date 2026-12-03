@@ -7,6 +7,8 @@
 export const OTHER_WINDOWS: Readonly<Record<string, readonly string[]>> = {
   // OpenStage Capture: the made-up program it captures (Tea Timer and its Settings window), its own Cancel and Stop windows, and the
   // window for choosing a part of the screen.
+  // OpenStage Capture Express: the made-up program it captures.
+  "openstage-capture-express": ["Tea Timer"],
   "openstage-capture": ["Tea Timer", "Tea Timer Settings", "OpenExplainer is capturing", "OpenExplainer is capturing clicks", "Select the part of the screen to capture"],
 };
 
