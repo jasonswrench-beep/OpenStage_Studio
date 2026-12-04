@@ -627,7 +627,7 @@ export const PROGRAMS: ProgramEntry[] = [
       { name: "study-methods-results", about: "Study methods with three results on the Output page: Frequencies of method and passed, Descriptives of hours, pretest, posttest and exam, and the t test of exam by method." },
       { name: "open-csv", about: "Nothing open, on Home. Open data offers wellbeing.csv (240 students, 22 variables, no labels yet)." },
       { name: "open-formats", about: "Nothing open, on Home. Open data offers the wellbeing survey as wellbeing.dta, then wellbeing.sav, then wellbeing.xlsx, each with its labels." },
-      { name: "paste", about: "Nothing open, on Home. The clipboard holds course_feedback_cells.txt: 36 rows of a course feedback form copied from a spreadsheet, with a header row." },
+      { name: "paste", about: "Nothing open, on Home. The clipboard holds course_feedback_cells.txt: 12 rows of a course feedback form copied from a spreadsheet, with a header row." },
       { name: "wellbeing-raw", about: "The wellbeing survey opened from its CSV file, on Variable View: no labels, value labels or missing codes yet." },
       { name: "wellbeing", about: "The wellbeing survey (240 students, two campuses, three 3-item scales, an 8-question quiz, study hours and GPA) with its labels, on Data View." },
       { name: "wellbeing-merge", about: "The wellbeing survey on Data View. Add Cases offers late_students.csv (40 more South campus students), Add Variables student_records.csv (credits and attendance by Student ID)." },
