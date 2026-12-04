@@ -74,6 +74,28 @@ function referenceManagerWorkspace(): string {
   return process.env.PRISM_REFERENCE_MANAGER_WORKSPACE ?? join(process.env.PUBLIC ?? "C:/Users/Public", "Documents", "Prism References");
 }
 
+/** PrismStatistics' window with the demo hook: where PRISM_STATISTICS_EXE says, else a build of its branch `studio-demo-hook` beside
+ * this repository (its own checkout, PrismStatistics-demo). The installed program has no hook, so it is never used. Null if none is
+ * there. */
+export function statisticsExe(_root: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  const places = [env.PRISM_STATISTICS_EXE, besideRepository(env, "PrismStatistics-demo/app/src-tauri/target/release/prismstatistics-app.exe")];
+  return places.find((p): p is string => !!p && existsSync(p)) ?? null;
+}
+
+/** The stages PrismStatistics' demo mode loads (each the engine commands that set it up, the screen to show and the files its boxes
+ * offer), made by the PrismStatistics course's tools: where PRISM_STATISTICS_STAGES says, else the course folder beside this
+ * repository. */
+export function statisticsStages(env: NodeJS.ProcessEnv = process.env): string | null {
+  const places = [env.PRISM_STATISTICS_STAGES, besideRepository(env, "Training Videos/PrismStatistics/stages")];
+  return places.find((p): p is string => !!p && existsSync(p)) ?? null;
+}
+
+/** PrismStatistics' take workspace is in the Public Documents folder, the same on every computer, so a path it shows never names
+ * the person. PRISM_STATISTICS_WORKSPACE says otherwise. */
+function statisticsWorkspace(): string {
+  return process.env.PRISM_STATISTICS_WORKSPACE ?? join(process.env.PUBLIC ?? "C:/Users/Public", "Documents", "PrismStatistics");
+}
+
 /** OpenStage Assess's window with the demo hook: where OPENSTAGE_ASSESS_EXE says, else a build of OpenAssess's branch `studio-demo-hook`
  * beside this repository (its own checkout, openassess-demo). The installed OpenAssess has no hook, so it is never used. Null if none
  * is there. */
@@ -579,6 +601,50 @@ export const PROGRAMS: ProgramEntry[] = [
       { pattern: "**", about: "a control, by where it is and its words: menu.file and menu.file.<item>, nav.<page>, context, status.*, dialog.<window title>.<words>, palette.*, toast.*, or <page>.<words> (library.add-source); the second of two alike ends in .2. Run the course's tools/controls.ts to see the names on screen." },
     ],
     notes: "Five menus (menu.file, menu.edit, menu.view, menu.tools, menu.help; their items menu.<menu>.<words>), the navigation down the left (nav.projects, nav.library, nav.reader, nav.notes, nav.cite, nav.connections, nav.settings, nav.help), the context bar (ctx-project, ctx-manuscript, ctx-style) and the status bar. In demo mode no Windows box ever opens: a box for choosing a file answers with the next file of the stage's Files/<kind> (bib, pdf, any, json, csl, backup), a folder of PDFs is the next of Files/pdf-folder, a folder to watch the next of Files/watch, a library's folder is the workspace's Libraries, and a file is saved in the workspace's Exports. The clipboard is the program's own. Online lookups are off and nothing runs by itself (no backups, health checks or update checks). The clock stands still (18 March 2026, 14:30 UTC).",
+  },
+  {
+    id: "prism-statistics",
+    name: "PrismStatistics",
+    launch(root, endpoint, token, monitor) {
+      const exe = statisticsExe(root);
+      if (!exe) throw new Error("PrismStatistics with the demo hook was not found. Build its branch studio-demo-hook (in the PrismStatistics-demo checkout's app/src-tauri: node ../ui/node_modules/@tauri-apps/cli/tauri.js build --no-bundle), or set PRISM_STATISTICS_EXE.");
+      const stages = statisticsStages();
+      if (!stages) throw new Error("The stages of PrismStatistics were not found (the course folder's stages), or set PRISM_STATISTICS_STAGES.");
+      // A clean workspace for this take, always at the same place. The program keeps its projects, the files its boxes offer, its
+      // recovery copies and every file it saves there. The last start's project can still be held for a moment while it ends.
+      const workspace = statisticsWorkspace();
+      rmSync(workspace, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+      mkdirSync(workspace, { recursive: true });
+      return { exe, args: ["--demo-hook", endpoint, "--demo-token", token, "--demo-workspace", workspace, "--demo-stages", stages, "--monitor", String(monitor)] };
+    },
+    windowTitle: "PrismStatistics (demo mode)",
+    // The stages are made by the PrismStatistics course's tools/make-stages.mjs, from the program's own example datasets (simulated)
+    // and the course's invented files. Each lists the engine commands that set it up; tools/make-stages.mjs says what each holds.
+    demos: [
+      { name: "none", about: "Nothing open: the Home screen. Nothing in the workspace." },
+      { name: "study-methods", about: "The Study methods example open (120 students, three sections, lecture or active learning), on Data View. No results yet." },
+      { name: "study-methods-ttest", about: "Study methods with one result on the Output page: the independent-samples t test of exam by method (Welch)." },
+      { name: "study-methods-results", about: "Study methods with three results on the Output page: Frequencies of method and passed, Descriptives of hours, pretest, posttest and exam, and the t test of exam by method." },
+      { name: "open-csv", about: "Nothing open, on Home. Open data offers wellbeing.csv (240 students, 22 variables, no labels yet)." },
+      { name: "open-formats", about: "Nothing open, on Home. Open data offers the wellbeing survey as wellbeing.dta, then wellbeing.sav, then wellbeing.xlsx, each with its labels." },
+      { name: "paste", about: "Nothing open, on Home. The clipboard holds course_feedback_cells.txt: 36 rows of a course feedback form copied from a spreadsheet, with a header row." },
+      { name: "wellbeing-raw", about: "The wellbeing survey opened from its CSV file, on Variable View: no labels, value labels or missing codes yet." },
+      { name: "wellbeing", about: "The wellbeing survey (240 students, two campuses, three 3-item scales, an 8-question quiz, study hours and GPA) with its labels, on Data View." },
+      { name: "wellbeing-merge", about: "The wellbeing survey on Data View. Add Cases offers late_students.csv (40 more South campus students), Add Variables student_records.csv (credits and attendance by Student ID)." },
+      { name: "gaps", about: "Study methods with gaps (some answers blank, satisfaction -99 not yet set as missing), opened from its CSV file, on Data View." },
+      { name: "library-weeks", about: "Library visits: 104 weeks from 2 September 2024, visits and five sampled checkout times a week, on Data View." },
+      { name: "reading-survey", about: "The reading survey: 400 pupils in 20 schools, four regions, with sampling weights, on Data View." },
+      { name: "essay-ratings", about: "Essay ratings: 40 essays, a band from four teachers and a score out of 20 from three, on Data View." },
+      { name: "feedback-studies", about: "Fourteen invented studies of written feedback: means, SDs and sizes of each group, on Data View." },
+      { name: "sleep-reaction", about: "The Sleep and reaction time example (40 volunteers, four days, caffeine or not), on Data View." },
+      { name: "clinic-followup", about: "The Clinic follow-up example (80 patients followed for up to a year), on Data View." },
+      { name: "training-evaluation", about: "The Training evaluation example (60 trainees: reactions, a test before and after, behaviour and errors), on Data View." },
+    ],
+    // PrismStatistics names its controls from its own words in demo mode (app/ui/src/demonames.ts on its studio-demo-hook branch).
+    appearing: [
+      { pattern: "**", about: "a control, by where it is and its words: menu.<menu>.<item> (an item of a submenu menu.<submenu>.<item>), toolbar.*, nav.<page>, tab.*, context.*, dialog.<window title>.<words> (a variable in a window's list dialog.<title>.<list>.<variable name>), help-me-choose.*, or <page>.<words> (home.open-data, data.label-for-exam, output.card.1); the second of two alike ends in .2. Run the course's tools/controls.ts to see the names on screen." },
+    ],
+    notes: "A menu bar (menu.file, menu.edit, menu.view, menu.data, menu.transform, menu.analyze, menu.graphs, menu.tools, menu.help; an item is menu.<menu or submenu>.<words>), the toolbar (toolbar.open-data, toolbar.save, toolbar.frequencies, toolbar.descriptives, toolbar.t-test, toolbar.help-me-choose), the rail on the left (nav.home, nav.data, nav.output, nav.report, nav.script, nav.record), Data View and Variable View (tab.data-view, tab.variable-view), a window's controls dialog.<its title>.<words> and a variable in its lists dialog.<title>.<list>.<variable name>. In demo mode no Windows box ever opens: a box for choosing a file answers with the next file of the stage's Files/<kind> (data, project, script, catalog, other, clipboard, any), Open project with the project saved last, a box for saving with the name it suggests (a project in the workspace's Projects, anything else in Exports); the clipboard is the window's own, and Ctrl+V pastes it or the stage's Files/clipboard file. Nothing connects: Check for Updates says so.",
   },
   {
     id: "openstage-assess",
