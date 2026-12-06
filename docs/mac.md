@@ -73,6 +73,11 @@ the same Developer ID the other OpenStage apps use.
 ## Same script, same video
 
 The rule holds on a Mac: each Mac gives the same video every time. A Mac and a Windows computer do not give the same
-video as each other (the fonts and the system's voices differ; core request S9). The same-video job of the workflow tries
-the check on GitHub's Mac, which may not let a program record the screen; it reports what happened and never fails the
-run. The real check is `node src/pipeline/check-repeat.ts examples/plan-a-lesson.json` on a Mac (TESTING-TODO).
+video as each other (the fonts and the system's voices differ; core request S9).
+
+The same-video job of the workflow makes the example video twice on GitHub's Mac and compares them. GitHub's Mac does let
+a program record the screen: on 2026-12-06 it passed, every one of 3284 frames identical to the pixel and the sound
+identical (run 47714996268). The first try had found one difference: a Mac's web engine opens a drop-down list's own
+system menu on the hook's made-up mouse press, and that menu's pictures are never alike, so the hook stops that on a Mac
+(`demo-hook/hook.ts`, the click command). The job still never fails the run, in case GitHub's Mac changes what it allows;
+its result is in the run's summary. The check on a real Mac is in TESTING-TODO.

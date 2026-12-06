@@ -12,8 +12,8 @@
 #
 # Jobs, so the project's own code never runs with write access:
 #   build       tests, builds, signs, notarizes and checks the app and the .dmg. Read-only access.
-#   same-video  makes the example video twice on the Mac and compares them (src/pipeline/check-repeat.ts). A GitHub Mac may
-#               not let a program record the screen, so this job's result is reported but does not fail the run; the
+#   same-video  makes the example video twice on the Mac and compares them (src/pipeline/check-repeat.ts). It passed on
+#               2026-12-06; in case GitHub's Mac stops allowing screen recording, its result is reported but never fails the run; the
 #               owner's own Mac is where it counts (TESTING-TODO.md).
 #   release     runs none of the project's code; it only attaches the .dmg to the draft. Only with a tag.
 #
