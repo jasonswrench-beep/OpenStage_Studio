@@ -23,6 +23,7 @@
 
 use crate::say;
 use serde::Deserialize;
+#[cfg_attr(not(windows), allow(unused_imports))]
 use serde_json::{json, Value};
 use std::io::BufRead;
 
@@ -73,6 +74,7 @@ pub fn pick_window(windows: &[(String, u32)], title: &str, pids: Option<&[u32]>)
 }
 
 /// A control's role in plain words, from its control type (the same words the demo hook uses where it can).
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn role_of(control_type: i32) -> &'static str {
     match control_type {
         50000 => "button",
@@ -90,6 +92,28 @@ pub fn role_of(control_type: i32) -> &'static str {
         50024 => "treeitem",
         50031 => "button",
         50020 => "text",
+        _ => "",
+    }
+}
+
+/// A control's role in Studio's words (the same words as on Windows), from the Mac's role and subrole.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn role_of_ax(role: &str, subrole: &str) -> &'static str {
+    match (role, subrole) {
+        ("AXRadioButton", "AXTabButton") => "tab",
+        ("AXButton" | "AXMenuButton" | "AXDisclosureTriangle", _) => "button",
+        ("AXCheckBox", "AXSwitch") | ("AXCheckBox", _) => "checkbox",
+        ("AXPopUpButton" | "AXComboBox", _) => "combobox",
+        ("AXTextField" | "AXTextArea" | "AXSearchField" | "AXSecureTextField", _) => "textbox",
+        ("AXLink", _) => "link",
+        ("AXRow", "AXOutlineRow") => "treeitem",
+        ("AXRow" | "AXListItem", _) | ("AXGroup", "AXListItem") => "listitem",
+        ("AXList", _) => "list",
+        ("AXMenu", _) => "menu",
+        ("AXMenuItem" | "AXMenuBarItem", _) => "menuitem",
+        ("AXRadioButton", _) => "radio",
+        ("AXSlider", _) => "slider",
+        ("AXStaticText", _) => "text",
         _ => "",
     }
 }
@@ -425,8 +449,16 @@ mod win {
 }
 
 #[cfg(windows)]
+use win::Session;
+#[cfg(target_os = "macos")]
+#[path = "uia_mac.rs"]
+mod mac;
+#[cfg(target_os = "macos")]
+use mac::Session;
+
+#[cfg(any(windows, target_os = "macos"))]
 pub fn run() -> Result<(), String> {
-    let mut s = win::Session::new()?;
+    let mut s = Session::new()?;
     say(json!({ "event": "ready" }));
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
@@ -453,9 +485,9 @@ pub fn run() -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn run() -> Result<(), String> {
-    Err("The accessibility driver needs Windows.".into())
+    Err("The accessibility driver needs Windows or a Mac.".into())
 }
 
 #[cfg(test)]
@@ -483,6 +515,14 @@ mod tests {
         assert_eq!(role_of(50004), "textbox");
         assert!(actionable("combobox") && !actionable("text") && !actionable(""));
         assert!(same_name("Save  lesson", "save lesson"));
+        // The Mac's roles come out as the same words.
+        assert_eq!(role_of_ax("AXButton", ""), "button");
+        assert_eq!(role_of_ax("AXRadioButton", "AXTabButton"), "tab");
+        assert_eq!(role_of_ax("AXRadioButton", ""), "radio");
+        assert_eq!(role_of_ax("AXPopUpButton", ""), "combobox");
+        assert_eq!(role_of_ax("AXSecureTextField", ""), "textbox");
+        assert_eq!(role_of_ax("AXRow", "AXOutlineRow"), "treeitem");
+        assert_eq!(role_of_ax("AXWebArea", ""), "");
         assert!(!same_name("Save", "Save lesson"));
     }
 }

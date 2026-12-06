@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 /// The pack's folder name under %ProgramData%, as both hubs' catalogs give it.
 pub const FOLDER_NAME: &str = "GPU Voice Pack";
 /// NVIDIA's PCI vendor number, as the hubs' catalogs give it (`requiresGpuVendor`).
+#[cfg_attr(not(windows), allow(dead_code))]
 const NVIDIA: u32 = 0x10DE;
 /// The most a version.json may be. It holds one small JSON object.
 const MOST_VERSION_FILE_BYTES: u64 = 4096;

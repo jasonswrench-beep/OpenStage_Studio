@@ -282,12 +282,14 @@ fn environment() -> Result<&'static ort::environment::Environment, String> {
 /// the GPU Voice Pack's `bin` folder when it is installed and kept to this person and the system (gpu_pack.rs), else
 /// %LOCALAPPDATA%\openstage-cuda-trial\bin (the development computer's trial copy). They are NVIDIA's, under NVIDIA's
 /// licences, and never part of Studio's installer. Says why, when a pack is there but was not used.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn cuda_libraries() -> Option<String> {
     let (dir, refused) = cuda_folder();
     put_on_path(dir);
     refused
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 fn cuda_folder() -> (Option<PathBuf>, Option<String>) {
     if let Some(dir) = std::env::var_os("OPENSTAGE_CUDA_DIR").filter(|v| !v.is_empty()) {
         return (Some(PathBuf::from(dir)), None);
@@ -300,6 +302,7 @@ fn cuda_folder() -> (Option<PathBuf>, Option<String>) {
     (std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("openstage-cuda-trial").join("bin")), refused)
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 fn put_on_path(dir: Option<PathBuf>) {
     if let Some(dir) = dir.filter(|d| d.is_dir()) {
         let path = std::env::var_os("PATH").unwrap_or_default();
