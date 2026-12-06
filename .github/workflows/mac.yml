@@ -290,6 +290,8 @@ jobs:
           path: |
             check.log
             renders/plan-a-lesson-repeat/repeat-report.txt
+            renders/plan-a-lesson-repeat/*/take-log.json
+            renders/plan-a-lesson-repeat/*/take/*.png
           if-no-files-found: ignore
 
   release:

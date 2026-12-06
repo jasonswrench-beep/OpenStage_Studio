@@ -24,6 +24,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, closeSync, copyFileSync, existsSync, openSync, readSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -76,7 +77,9 @@ function filesIn(folder) {
 async function rustEnv(more = {}) {
   const { folderFlags } = await import("./build-installer.mjs");
   // Both programs are built for the oldest macOS the app runs on (tauri.mac.conf.json), which is the one ONNX Runtime's library is built for.
-  const env = { ...process.env, MACOSX_DEPLOYMENT_TARGET: "13.4", ...more };
+  // And without the linker's debug map, which names every library it read by its full path (ONNX Runtime's comes from a cache
+  // in the user folder); a Mac program needs none of it to run, and its crash reports still name the functions.
+  const env = { ...process.env, MACOSX_DEPLOYMENT_TARGET: "13.4", CARGO_PROFILE_RELEASE_STRIP: "debuginfo", ...more };
   delete env.RUSTFLAGS;
   env.CARGO_ENCODED_RUSTFLAGS = folderFlags().filter((f) => f.startsWith("--remap-path-prefix=")).join("\x1f");
   return env;
@@ -224,7 +227,15 @@ async function main(argv) {
   const app = appPath();
   const { namingUserFolder } = await import("./build-installer.mjs");
   const named = namingUserFolder([join(app, "Contents", "MacOS", "openstage-studio"), join(app, "Contents", "MacOS", "studio-helper"), join(TAURI, "engine", "engine.mjs")]);
-  if (named.length) fail(`these name this computer's user folder: ${named.join(", ")}`);
+  if (named.length) {
+    const home = homedir().toLowerCase();
+    for (const file of named) {
+      const text = readFileSync(file).toString("latin1");
+      const at = text.toLowerCase().indexOf(home);
+      if (at >= 0) say(`  in ${relative(ROOT, file)}: ${JSON.stringify(text.slice(Math.max(0, at - 40), at + 160).replace(/[^\x20-\x7e]/g, "."))}`);
+    }
+    fail(`these name this computer's user folder: ${named.join(", ")}`);
+  }
   say("  neither program, nor the engine, names this computer's user folder");
   checkApp(app, sign);
   say(`\nBuilt ${app}`);

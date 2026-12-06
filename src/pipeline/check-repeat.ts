@@ -42,6 +42,21 @@ export async function checkRepeat(scriptPath: string, log: (s: string) => void =
 
   const pictures = (m: MadeVideo) => JSON.stringify([m.take.start, ...m.take.steps.map((s) => [s.hover, ...s.changes])]);
   check(pictures(a) === pictures(b), `the take's still pictures (${a.take.steps.length} steps)`, !toTheEye);
+  if (pictures(a) !== pictures(b)) {
+    // Which pictures differ, so the cause can be looked for (the pictures are in each run's take folder, by these names).
+    const differ: string[] = [];
+    if (a.take.start !== b.take.start) differ.push(`the start (${a.take.start} and ${b.take.start})`);
+    a.take.steps.forEach((s, i) => {
+      const t = b.take.steps[i];
+      if (!t) return differ.push(`step ${i + 1} (only in the first run)`);
+      if (s.hover !== t.hover) differ.push(`step ${i + 1}'s hover (${s.hover} and ${t.hover})`);
+      s.changes.forEach((c, j) => {
+        if (c !== t.changes[j]) differ.push(`step ${i + 1}, change ${j + 1} of ${s.changes.length} (${c} and ${t.changes[j]})`);
+      });
+      if (s.changes.length !== t.changes.length) differ.push(`step ${i + 1}: ${s.changes.length} and ${t.changes.length} changes`);
+    });
+    lines.push(...differ.slice(0, 40).map((d) => `  differs: ${d}`), ...(differ.length > 40 ? [`  and ${differ.length - 40} more`] : []));
+  }
   // The timeline names each picture by its fingerprint. Where the pictures need only be the same to the eye, the timeline
   // must still put every picture, pointer move, click, callout and clip at the same frame, so it is compared with the
   // pictures' names set aside; the pictures themselves are judged by the comparison of the finished videos below.
