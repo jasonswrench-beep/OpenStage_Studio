@@ -18,7 +18,7 @@
       "../examples/": "examples/"
     },
     "macOS": {
-      "minimumSystemVersion": "13.0",
+      "minimumSystemVersion": "13.4",
       "hardenedRuntime": true,
       "infoPlist": "mac/Info.plist"
     }

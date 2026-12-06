@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Builds OpenStage Studio for Apple silicon Macs (macOS 13 or later): the app, and with --sign a .dmg. It runs on a Mac;
+// Builds OpenStage Studio for Apple silicon Macs (macOS 13.4 or later): the app, and with --sign a .dmg. It runs on a Mac;
 // GitHub's Mac does it (.github/workflows/mac.yml, docs/mac.md).
 //
 //   node tools/build-mac.mjs            the app, unsigned: a check that everything builds and is in its place
@@ -75,7 +75,8 @@ function filesIn(folder) {
  * (build-installer.mjs's, without the Windows linker's own flag). */
 async function rustEnv(more = {}) {
   const { folderFlags } = await import("./build-installer.mjs");
-  const env = { ...process.env, ...more };
+  // Both programs are built for the oldest macOS the app runs on (tauri.mac.conf.json), which is the one ONNX Runtime's library is built for.
+  const env = { ...process.env, MACOSX_DEPLOYMENT_TARGET: "13.4", ...more };
   delete env.RUSTFLAGS;
   env.CARGO_ENCODED_RUSTFLAGS = folderFlags().filter((f) => f.startsWith("--remap-path-prefix=")).join("\x1f");
   return env;

@@ -172,15 +172,17 @@ test("S1: a demo program planted beside the work folder is never run, installed 
 });
 
 test("S3: a project's mark is read only from inside the project's folder or the work folder", () => {
-  const project = resolve("C:\\work\\series");
-  const work = resolve("C:\\work");
+  const win = process.platform === "win32";
+  const project = resolve(win ? "C:\\work\\series" : "/work/series");
+  const work = resolve(win ? "C:\\work" : "/work");
   assert.equal(markPath("brand/mark.png", project, work), join(project, "brand", "mark.png"));
   assert.equal(markPath("../shared/mark.png", project, work), join(work, "shared", "mark.png"));
   for (const bad of ["\\\\203.0.113.9\\share\\logo.png", "//203.0.113.9/share/logo.png", "\\/203.0.113.9/share/logo.png", "\\\\?\\C:\\logo.png", "C:\\Users\\someone\\private.png", "C:logo.png", "/logo.png", "../../elsewhere/logo.png", "", 4, null]) {
     assert.throws(() => markPath(bad, project, work), /The product's mark in studio-project\.json/, String(bad));
   }
-  // A project that is itself on a share: its mark would be read from that share, so it is refused too.
-  assert.throws(() => markPath("mark.png", "\\\\203.0.113.9\\share\\series", "\\\\203.0.113.9\\share"), /on another computer/);
+  // A project that is itself on a share: its mark would be read from that share, so it is refused too. (A Mac reaches a share
+  // through a folder under /Volumes, which the helper refuses as not on this computer.)
+  if (win) assert.throws(() => markPath("mark.png", "\\\\203.0.113.9\\share\\series", "\\\\203.0.113.9\\share"), /on another computer/);
 });
 
 test("S3: a shared studio-project.json naming a network mark stops before anything is read", () => {

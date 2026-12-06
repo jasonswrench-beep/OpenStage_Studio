@@ -1,4 +1,4 @@
-# Builds OpenStage Studio for Apple silicon Macs (macOS 13 or later) on a GitHub Mac (tools/build-mac.mjs, docs/mac.md).
+# Builds OpenStage Studio for Apple silicon Macs (macOS 13.4 or later) on a GitHub Mac (tools/build-mac.mjs, docs/mac.md).
 #
 # Three ways it runs:
 #   - A push to main, or a pull request, that changes the program: the tests on a Mac, then an UNSIGNED check build of the
@@ -75,6 +75,7 @@ env:
   # settings are tools/build-mac.mjs's; this is only for the tests and the development build).
   TAURI_CONFIG: '{"bundle":{"resources":{"../studio-helper/target/release/studio-helper.exe":null}}}'
   CARGO_TERM_COLOR: never
+  MACOSX_DEPLOYMENT_TARGET: "13.4"
 
 jobs:
   build:

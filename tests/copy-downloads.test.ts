@@ -7,6 +7,8 @@ import { join } from "node:path";
 import { copyDownloads, privateCopies } from "../tools/copy-downloads.ts";
 
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+// Packaged apps private copies of AppData are a Windows thing; on a Mac the tool has nothing to do.
+const windowsOnly = { skip: process.platform !== "win32" && "Windows only" };
 const voiceData = Buffer.from("an invented voice file");
 
 /** A fake project root with tiny manifests, and a fake local AppData with one packaged app's private copy. */
@@ -24,7 +26,7 @@ function setup(damaged = false) {
   return { base, root, local };
 }
 
-test("the voice is copied from a packaged app's private copy and checked; the model with no copy is left alone", async () => {
+test("the voice is copied from a packaged app's private copy and checked; the model with no copy is left alone", windowsOnly, async () => {
   const { base, root, local } = setup();
   try {
     assert.equal(privateCopies(local).length, 1);
@@ -38,7 +40,7 @@ test("the voice is copied from a packaged app's private copy and checked; the mo
   }
 });
 
-test("a copied file that does not match its fingerprint is removed, not used", async () => {
+test("a copied file that does not match its fingerprint is removed, not used", windowsOnly, async () => {
   const { base, root, local } = setup(true);
   try {
     await assert.rejects(copyDownloads(local, () => undefined, root), /did not match its checked copy/);

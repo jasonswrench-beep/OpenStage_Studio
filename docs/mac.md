@@ -1,6 +1,6 @@
 # OpenStage Studio on a Mac
 
-Studio for Apple silicon Macs, macOS 13 or later (2026-12-06, step 5 of the suite's Mac port). Intel Macs are not
+Studio for Apple silicon Macs, macOS 13.4 or later (the version ONNX Runtime's Mac library, which runs the voice, is built for; 2026-12-06, step 5 of the suite's Mac port). Intel Macs are not
 built. Everything a Windows Studio does stays as it was; the Mac parts sit beside the Windows ones, chosen when the
 program is built (`#[cfg(target_os = "macos")]` in Rust, `process.platform === "darwin"` in TypeScript).
 

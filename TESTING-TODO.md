@@ -7,7 +7,7 @@ key's cost, and decisions. Newest round first. Tick or delete an item once done.
 
 Built: Studio for Apple silicon Macs (`docs/mac.md`). GitHub's Mac runs the tests and builds and checks the app; no person
 has run it on a Mac yet. Use the signed test .dmg from the "Mac app" workflow's run page, on a Mac with Apple silicon and
-macOS 13 or later.
+macOS 13.4 or later.
 
 - [ ] **Install**: open the .dmg, drag OpenStage Studio to Applications, open it. It should open with no warning about an
       unknown developer. Then open it again from Applications to see it remembers nothing odd.
