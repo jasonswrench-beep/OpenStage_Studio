@@ -230,7 +230,9 @@ mod tests {
             "version": version,
             "notes": "Fixes for the test.",
             "pub_date": "2026-12-01T12:00:00Z",
-            "platforms": { "windows-x86_64": { "signature": signature, "url": format!("{base}/setup.exe") } },
+            // The feed names the download for the system the test runs on (a Mac's Studio has no feed of its own yet, but
+            // the check itself is the same).
+            "platforms": { (if cfg!(target_os = "macos") { "darwin-aarch64" } else { "windows-x86_64" }): { "signature": signature, "url": format!("{base}/setup.exe") } },
         })
         .to_string();
         std::thread::spawn(move || {
