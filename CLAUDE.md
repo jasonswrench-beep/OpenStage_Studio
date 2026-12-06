@@ -11,7 +11,7 @@ that reads or writes a tutorial script, `docs/demo-hook.md` before touching the 
 before touching the guard, the review gate or the publishing package, `docs/ai.md` before touching the AI roles, and
 `docs/batch.md` before touching the queue or the release check, `docs/accessibility-driver.md` before touching the
 accessibility driver, `docs/connector.md` before touching the connector, `docs/release.md` before touching the engine,
-the window's pages, `src/paths.ts` or the installer, `docs/updates.md` before touching Studio's own updates, `docs/recordings.md` before touching `src/recording/`, and
+the window's pages, `src/paths.ts` or the installer, `docs/updates.md` before touching Studio's own updates, `docs/recordings.md` before touching `src/recording/`, `docs/mac.md` before touching the Mac build or any Mac part, and
 `docs/lecture-format.md` before touching lectures. `TESTING-TODO.md` lists what only Jason can check; `CORE-REQUESTS.md`
 what Studio has asked of the shared core.
 
@@ -80,7 +80,7 @@ pre-release (2026-11-16), and the first full release, 1.0.0, is published (2026-
   default `espeak` feature (espeak-ng is GPL). The model is downloaded on request and checked against
   `tools/kokoro-model.json`; never bundle it or fetch an unpinned file.
 - Build on the OpenStage shared core as published (`jasonswrench-beep/openstage-core`; read its `CORE-NOTES.md` first) and
-  never copy or reimplement its code. The capture engine (C1) comes from the core's tag `capture-v0.1.0` in
+  never copy or reimplement its code. The capture engine (C1) comes from the core's tag `capture-v0.2.0` in
   `studio-helper/Cargo.toml`. Anything Studio needs that the core does not offer yet goes in `CORE-REQUESTS.md`, not into
   Studio's own code.
 - No Python in the product.

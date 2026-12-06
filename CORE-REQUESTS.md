@@ -6,7 +6,7 @@ Studio builds none of these itself; it waits for the core and then builds on wha
 
 ## What Studio uses from the core today
 
-- **C1, the capture format, tag `capture-v0.1.0`**: the window capture, the MP4 writer, the frame canvas and Windows' text
+- **C1, the capture format, tag `capture-v0.2.0`**: the window capture, the MP4 writer, the frame canvas and the text
   drawing (`openstage-capture-windows`, `-render`), and the recording reader (`openstage-capture-project`: `open_project`,
   `list_takes`, `read_take_log`), through `studio-helper`. Studio's own copy of this code (from OpenStage Author commit
   3c47a83, identical apart from two reworded comments) was removed on 2026-11-15.
@@ -72,3 +72,24 @@ missing, or refused with a reason in words), whether the computer has an NVIDIA 
 
 Studio makes captions from the script, not from speech. When C1 defines `tracks.captions`, Studio will be able to hand a
 recording-based video's captions back to the capture project. Nothing is needed for Studio's own videos.
+
+### S7. C1 on a Mac: the program's name in the permission messages (2026-12-06)
+
+The core's Mac capture says "The Mac has not allowed OpenStage Recorder to record the screen..." (and the same for the
+microphone). On a Mac the permission belongs to the app that started the recording, which for Studio is OpenStage Studio.
+Studio's helper swaps the name in the message it passes on (`studio-helper/src/main.rs`) until the core lets a program
+give its own name (for example a setting on `MacPlatform`, or messages that name no program).
+
+### S8. C1 on a Mac: a window's place and whether it is shown (2026-12-06)
+
+A take needs a window's rectangle in pixels and whether it is on screen, by its handle. The core's Mac code has both
+(`window_exists`, `main_scale` and its window list) but keeps them inside the crate, so Studio's helper asks the Mac
+itself in a few lines (`studio-helper/src/mac.rs`). When the core makes them public, Studio uses the core's and removes its
+own. Windows needs nothing: Studio already asks Windows directly there, as before.
+
+### S9. C1 on a Mac: the same text on both systems (2026-12-06, a question more than a request)
+
+The core draws text with Segoe UI on Windows and the Mac's system font on a Mac, so a title card made on a Mac is not the
+same picture as one made on Windows. Each computer still gives the same video every time (Studio's rule), but not the
+same video as the other. If the suite wants one look on both, the core would need one font it carries on both systems
+(an openly licensed one, audited). Studio is fine with the system fonts until Jason decides.

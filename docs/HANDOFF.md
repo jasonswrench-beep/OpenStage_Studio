@@ -97,7 +97,7 @@ The development list round of 2026-11-15/16 (the "OpenStage Studio Development L
 `CORE-NOTES.md`):
 
 - **The shared core.** Studio's own copy of the capture code is gone; the helper depends on the core's tag
-  `capture-v0.1.0` (identical code). What Studio needs from the core is in `CORE-REQUESTS.md` (C5 for spoken description,
+  `capture-v0.1.0` (identical code; `capture-v0.2.0` since 2026-12-06, with the Mac side, docs/mac.md). What Studio needs from the core is in `CORE-REQUESTS.md` (C5 for spoken description,
   C1's description track, "send to", an automation id in the log). PrismQDA's switch to the core's statistics tag was left
   to PrismQDA's own session (Jason's choice).
 - **Item 1, recordings** (`docs/recordings.md`). `Check Recording.bat` passes: the invented example recording becomes the

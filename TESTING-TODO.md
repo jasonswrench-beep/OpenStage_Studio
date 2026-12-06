@@ -3,6 +3,37 @@
 Things the build sessions cannot try themselves: a person's eyes and ears, real recordings, a screen reader, a hosted AI
 key's cost, and decisions. Newest round first. Tick or delete an item once done.
 
+## Studio on a Mac, 2026-12-06
+
+Built: Studio for Apple silicon Macs (`docs/mac.md`). GitHub's Mac runs the tests and builds and checks the app; no person
+has run it on a Mac yet. Use the signed test .dmg from the "Mac app" workflow's run page, on a Mac with Apple silicon and
+macOS 13 or later.
+
+- [ ] **Install**: open the .dmg, drag OpenStage Studio to Applications, open it. It should open with no warning about an
+      unknown developer. Then open it again from Applications to see it remembers nothing odd.
+- [ ] **The first take** (the practice program, Make a video with `examples/plan-a-lesson.json`): the Mac asks to let
+      **OpenStage Studio** record the screen (not "node" or "studio-helper"). Allow it, quit and open Studio again, and
+      make the video. Watch it: the practice program's window, the pointer, the callouts and the captions in place.
+- [ ] **Same script, same video**: make the same video twice and check Studio says both are the same (the repeat check,
+      `node src/pipeline/check-repeat.ts examples/plan-a-lesson.json` from the repository on the Mac, until there is a
+      double-clickable way on a Mac).
+- [ ] **Listen**: the Kokoro voice (Get the voice first), and one video with the Mac's own voices (narration engine
+      "This computer's voices"). Both sound right, nothing cut off.
+- [ ] **The built-in AI**: Get the AI, then a plan or a script with it. The Mac may ask about the downloaded server once.
+- [ ] **A hosted AI key**: save one in AI settings, quit and open Studio, and see the key still works. Keychain Access
+      should show an item "org.openstage.studio"; the settings file must not hold the key itself.
+- [ ] **The accessibility driver**: a take with an accessibility-driver script. The Mac asks to let OpenStage Studio
+      control the computer (Accessibility); allow it and try again.
+- [ ] **VoiceOver**: Studio's pages with VoiceOver on (Command F5): every control reachable with Tab, read with its name,
+      every dialog closing with Escape, status said in words. Nothing about VoiceOver is claimed until this is done.
+- [ ] **The keyboard alone**: every page and dialog with Tab, Shift Tab, Return, Space and Escape. A Mac's "Keyboard
+      navigation" setting (System Settings > Keyboard) may need to be on for Tab to reach buttons.
+- [ ] **Sleep**: start the queue on a long run and leave the Mac alone; it must not sleep until the run ends.
+- [ ] **Uninstall**: drag the app to the Bin. Your work stays in Documents/OpenStage Studio; the downloads and settings
+      stay in your Library's Application Support/org.openstage.studio until you delete that folder.
+- [ ] **Decide**: whether a Mac Studio gets Check for updates (it has none now; each new .dmg replaces the app), and
+      whether Mac and Windows videos should look alike (CORE-REQUESTS.md, S9).
+
 ## Release 1.0.1 and Check for updates, 2026-12-01
 
 Built: Check for updates on the Settings page, a button and never a timer, installing only a download signed with

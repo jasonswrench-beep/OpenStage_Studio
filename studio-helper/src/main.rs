@@ -88,6 +88,10 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
+            // The core's Mac permission messages name the program it was first written for; here the Mac asks about Studio
+            // (CORE-REQUESTS.md, S7).
+            #[cfg(target_os = "macos")]
+            let message = message.replace("OpenStage Recorder", "OpenStage Studio");
             say(serde_json::json!({ "event": "error", "message": message }));
             eprintln!("{message}");
             ExitCode::from(1)
