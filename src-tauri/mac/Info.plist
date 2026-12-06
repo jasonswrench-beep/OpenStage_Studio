@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Added to the app's own Info.plist by the Mac build (tools/build-mac.mjs, docs/mac.md). The words the Mac shows when Studio first
+     opens a file in the person's Documents, Desktop or Downloads folder (the work folder is Documents/OpenStage Studio). Recording
+     the screen and using accessibility have no words of their own here: the Mac asks for those in System Settings. Loopback
+     networking lets the window and the practice program talk to the engine and the demo-mode hook on this computer only. -->
+<plist version="1.0">
+<dict>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>OpenStage Studio keeps your videos, scripts and series in Documents/OpenStage Studio.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>OpenStage Studio opens the manuals, scripts and recordings you choose from your Desktop.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>OpenStage Studio opens the manuals, scripts and recordings you choose from your Downloads folder.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.education</string>
+</dict>
+</plist>

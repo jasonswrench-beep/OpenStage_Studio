@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg"],
+    "category": "Education",
+    "shortDescription": "Narrated, captioned tutorial videos from a script.",
+    "copyright": "Copyright 2026 the OpenStage Studio contributors",
+    "externalBin": ["mac/studio-helper"],
+    "resources": {
+      "../studio-helper/target/release/studio-helper.exe": null,
+      "engine/engine.mjs": "engine/engine.mjs",
+      "engine/pdf.worker.mjs": "engine/pdf.worker.mjs",
+      "runtime/node-mac/node": "node/node",
+      "runtime/node-mac/LICENSE": "node/LICENSE.txt",
+      "../tools/kokoro-model.json": "tools/kokoro-model.json",
+      "../tools/local-ai.json": "tools/local-ai.json",
+      "../examples/": "examples/"
+    },
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "hardenedRuntime": true,
+      "infoPlist": "mac/Info.plist"
+    }
+  }
+}

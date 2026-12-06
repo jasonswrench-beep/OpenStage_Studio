@@ -40,3 +40,6 @@ src-tauri/runtime/
 # Lectures and scripts made in the work folder (from notes, a manual or a recording).
 /lectures/
 /scripts/
+# Made by the Mac build (tools/build-mac.mjs): the helper for Tauri to carry, and the settings it is given.
+src-tauri/mac/studio-helper-*
+src-tauri/mac-build/
