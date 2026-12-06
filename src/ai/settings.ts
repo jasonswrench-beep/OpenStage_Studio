@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { windowsKeyGuard, type KeyGuard } from "./key-guard.ts";
+import { settingsFolder } from "../paths.ts";
 
 export type Protocol = "anthropic" | "chat-completions";
 
@@ -44,7 +45,7 @@ export interface AiSettings {
 }
 
 export function settingsFile(env: NodeJS.ProcessEnv = process.env): string {
-  return join(env.APPDATA ?? env.HOME ?? ".", "org.openstage.studio", "ai.json");
+  return join(settingsFolder(env), "ai.json");
 }
 
 /** The choice. A key kept in clear by an earlier version is protected, and the file written again, the first time it is read. */

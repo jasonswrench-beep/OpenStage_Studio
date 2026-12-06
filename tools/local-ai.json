@@ -11,6 +11,23 @@
     "zip": "llama-b12359-bin-win-cpu-x64.zip",
     "keep": ["llama-server.exe", "llama-server-impl.dll", "llama.dll", "llama-common.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu*.dll", "mtmd.dll", "libomp.dll", "LICENSE-LLVM-OpenMP"]
   },
+  "runtimeMac": {
+    "about": "The official macOS build for Apple silicon (Metal on), the same file the documentation tool pins (OpenExplainer tools/ai-runtime.json, mac-arm64, checked there on 2026-12-06). A .tar.gz whose files are in a folder named after the build. llama-server finds its libraries beside it under their short names, so each library is kept under the name it is loaded by.",
+    "tar": "llama-b12359-bin-macos-arm64.tar.gz",
+    "server": "llama-server",
+    "keep": ["llama-server", "libllama-server-impl.dylib"],
+    "rename": {
+      "libllama.1.0.0.dylib": "libllama.1.dylib",
+      "libllama-common.1.0.0.dylib": "libllama-common.1.dylib",
+      "libmtmd.1.0.0.dylib": "libmtmd.1.dylib",
+      "libggml.1.0.0.dylib": "libggml.1.dylib",
+      "libggml-base.1.0.0.dylib": "libggml-base.1.dylib",
+      "libggml-cpu.1.0.0.dylib": "libggml-cpu.1.dylib",
+      "libggml-blas.1.0.0.dylib": "libggml-blas.1.dylib",
+      "libggml-metal.1.0.0.dylib": "libggml-metal.1.dylib",
+      "libggml-rpc.1.0.0.dylib": "libggml-rpc.1.dylib"
+    }
+  },
   "files": [
     {
       "path": "Qwen3.5-4B-Q4_K_M.gguf",
@@ -27,7 +44,15 @@
       "path": "llama-b12359-bin-win-cpu-x64.zip",
       "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12359/llama-b12359-bin-win-cpu-x64.zip",
       "size": 25097509,
-      "sha256": "837c1655e87df3b66989f4be33a792a1399c785bf259038dc75c900096683e69"
+      "sha256": "837c1655e87df3b66989f4be33a792a1399c785bf259038dc75c900096683e69",
+      "platform": "win32"
+    },
+    {
+      "path": "llama-b12359-bin-macos-arm64.tar.gz",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12359/llama-b12359-bin-macos-arm64.tar.gz",
+      "size": 16907811,
+      "sha256": "82b00abc740160e1b9980e6cc79c117345fa34af058c80e6c0a69aa8ddccde75",
+      "platform": "darwin"
     },
     {
       "path": "LICENSE-llama.cpp.txt",

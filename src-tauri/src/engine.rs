@@ -83,7 +83,7 @@ fn engine_command(app: &AppHandle) -> Result<(Command, bool), String> {
         return Ok((cmd, false));
     }
     let resources = app.path().resource_dir().map_err(|e| e.to_string())?;
-    let node = resources.join("node").join("node.exe");
+    let node = resources.join("node").join(if cfg!(windows) { "node.exe" } else { "node" });
     let bundle = resources.join("engine").join("engine.mjs");
     if node.is_file() && bundle.is_file() {
         // Plain paths: given Windows' long-path form (\\?\C:\...), the engine would not know it is the program being run.

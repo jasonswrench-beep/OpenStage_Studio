@@ -13,7 +13,7 @@ import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, rea
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sizeText, voiceReady, type VoiceManifest } from "../src/narration/voice-download.ts";
-import { localAiReady, unpackRuntime, type LocalAiManifest } from "../src/ai/local.ts";
+import { localAiReady, readLocalManifest, unpackRuntime } from "../src/ai/local.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -28,7 +28,7 @@ interface Item {
 
 export function items(root = ROOT): Item[] {
   const voice = JSON.parse(readFileSync(join(root, "tools", "kokoro-model.json"), "utf8")) as VoiceManifest;
-  const ai = JSON.parse(readFileSync(join(root, "tools", "local-ai.json"), "utf8")) as LocalAiManifest;
+  const ai = readLocalManifest(root);
   return [
     { name: "The narration voice", manifest: voice, under: join("voices", voice.folder), ready: (d) => voiceReady(d, voice) },
     { name: "The built-in AI model", manifest: ai, under: join("ai", ai.folder), ready: (d) => localAiReady(ai, d), after: (d) => void unpackRuntime(ai, d) },

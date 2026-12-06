@@ -31,7 +31,12 @@ pub struct Feed {
 }
 
 impl Feed {
+    /// The feed this program checks. On a Mac it is none yet: the feed announces only the Windows setup, so a Mac's Studio
+    /// is "not set up" and never connects; a newer Mac version is installed from its .dmg (docs/mac.md).
     pub fn built_in() -> Feed {
+        if cfg!(target_os = "macos") {
+            return Feed { endpoint: String::new(), pubkey: String::new() };
+        }
         Feed { endpoint: ENDPOINT.to_string(), pubkey: PUBKEY.to_string() }
     }
 
@@ -263,8 +268,12 @@ mod tests {
         assert!(block_on(check(app.handle(), &no_key)).unwrap_err().contains("not set up"));
         assert!(block_on(install(app.handle(), &no_key, false)).unwrap_err().contains("not set up"));
         assert!(server.requests.lock().unwrap().is_empty(), "nothing was asked of the server");
-        assert_eq!(Feed::built_in().is_set_up(), !PUBKEY.is_empty());
-        assert_eq!(Feed::built_in().host(), "github.com");
+        if cfg!(target_os = "macos") {
+            assert!(!Feed::built_in().is_set_up(), "a Mac's Studio asks no feed yet");
+        } else {
+            assert_eq!(Feed::built_in().is_set_up(), !PUBKEY.is_empty());
+            assert_eq!(Feed::built_in().host(), "github.com");
+        }
         assert!(ENDPOINT.starts_with("https://"));
     }
 

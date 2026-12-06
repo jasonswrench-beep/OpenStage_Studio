@@ -3,6 +3,7 @@
 
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
+import { settingsFolder } from "../paths.ts";
 
 export interface ConnectorSettings {
   on: boolean;
@@ -12,7 +13,7 @@ export interface ConnectorSettings {
 
 /** The settings file. OPENSTAGE_CONNECTOR_SETTINGS names another one (the acceptance test uses its own). */
 export function connectorFile(env: NodeJS.ProcessEnv = process.env): string {
-  return env.OPENSTAGE_CONNECTOR_SETTINGS || join(env.APPDATA ?? env.HOME ?? ".", "org.openstage.studio", "connector.json");
+  return env.OPENSTAGE_CONNECTOR_SETTINGS || join(settingsFolder(env), "connector.json");
 }
 
 export function readConnector(file = connectorFile()): ConnectorSettings {

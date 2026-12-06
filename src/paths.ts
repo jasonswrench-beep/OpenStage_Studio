@@ -6,8 +6,12 @@
 // folder, so everything stays where it always was. Installed, the window starts the engine with
 // OPENSTAGE_STUDIO_RESOURCES (the install folder), OPENSTAGE_STUDIO_EXE (Studio's program) and OPENSTAGE_STUDIO_DOCUMENTS
 // (the person's Documents folder) set, and the workspace is Documents\OpenStage Studio unless they chose another.
+//
+// On a Mac, Studio's settings and its downloads are both in ~/Library/Application Support/org.openstage.studio (the Mac's
+// one place for an app's own files), the programs have no ".exe", and in the installed app the helper is beside Studio's
+// program in OpenStage Studio.app/Contents/MacOS while the rest of Studio's files are in Contents/Resources.
 
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,8 +36,20 @@ export interface StudioSettings {
   gpuPackNoteShown?: boolean;
 }
 
-export function studioSettingsFile(env: NodeJS.ProcessEnv = process.env): string {
-  return join(env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "org.openstage.studio", "studio.json");
+/** The folder of Studio's settings on this computer: %APPDATA%\org.openstage.studio on Windows, and on a Mac
+ * ~/Library/Application Support/org.openstage.studio. */
+export function settingsFolder(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
+  if (platform === "darwin") return join(env.HOME || homedir(), "Library", "Application Support", "org.openstage.studio");
+  return join(env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "org.openstage.studio");
+}
+
+/** A program's file name on this computer: with ".exe" on Windows, as it is elsewhere. */
+export function programName(name: string, platform: NodeJS.Platform = process.platform): string {
+  return platform === "win32" ? `${name}.exe` : name;
+}
+
+export function studioSettingsFile(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
+  return join(settingsFolder(env, platform), "studio.json");
 }
 
 export function readStudioSettings(file = studioSettingsFile()): StudioSettings {
@@ -73,15 +89,19 @@ export function computerSettings(env: NodeJS.ProcessEnv = process.env): StudioSe
   }
 }
 
-/** The helper program: beside Studio when installed, or in its build folder in the repository. */
-export function helperExe(env: NodeJS.ProcessEnv = process.env): string {
-  const beside = join(appRoot(env), "studio-helper.exe");
-  return installed(env) || existsSync(beside) ? beside : join(REPO, "studio-helper", "target", "release", "studio-helper.exe");
+/** The helper program: beside Studio when installed (on a Mac, beside Studio's program in Contents/MacOS), or in its build
+ * folder in the repository. */
+export function helperExe(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
+  const name = programName("studio-helper", platform);
+  if (platform === "darwin" && installed(env) && env.OPENSTAGE_STUDIO_EXE) return join(dirname(env.OPENSTAGE_STUDIO_EXE), name);
+  const beside = join(appRoot(env), name);
+  // (On a Mac the name without ".exe" is also the helper's source folder in the repository, so only a file counts.)
+  return installed(env) || (existsSync(beside) && statSync(beside).isFile()) ? beside : join(REPO, "studio-helper", "target", "release", name);
 }
 
 /** Studio's own program (which also opens the practice program). */
-export function studioExe(env: NodeJS.ProcessEnv = process.env): string {
-  return env.OPENSTAGE_STUDIO_EXE || join(REPO, "src-tauri", "target", "release", "openstage-studio.exe");
+export function studioExe(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
+  return env.OPENSTAGE_STUDIO_EXE || join(REPO, "src-tauri", "target", "release", programName("openstage-studio", platform));
 }
 
 /** The examples: in the workspace's Examples folder when installed (copied there the first time), or the repository's. */
@@ -96,7 +116,12 @@ export function examplesDir(env: NodeJS.ProcessEnv = process.env): string {
 /** Studio's data folder in local AppData, for the downloads. Before 2026-11-15 they were in %LOCALAPPDATA%\OpenStage Studio,
  * which is now where the per-user installer puts the program itself; anything still there is moved across (the same
  * drive, so at once) the first time it is asked for, so nothing is downloaded again and an uninstall cannot take it. */
-export function downloadsRoot(env: NodeJS.ProcessEnv = process.env): string {
+export function downloadsRoot(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
+  if (platform === "darwin") {
+    const root = settingsFolder(env, platform);
+    mkdirSync(root, { recursive: true });
+    return root;
+  }
   const local = env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local");
   const root = join(local, "org.openstage.studio");
   const old = join(local, "OpenStage Studio");

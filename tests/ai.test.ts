@@ -12,7 +12,15 @@ import { findProgram } from "../src/pipeline/programs.ts";
 import type { Script } from "../src/script/format.ts";
 import { fitsPattern, validateScript } from "../src/script/validate.ts";
 import { matches, readZip, safeName } from "../src/util/zip.ts";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+import { forThisComputer, unpackRuntime, type LocalAiManifest } from "../src/ai/local.ts";
+import { readTarGz } from "../src/util/tar.ts";
+
+const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** A stand-in model that gives the written answers in turn, and remembers what it was asked. */
 function standIn(answers: string[]): Answerer & { asked: Question[] } {
@@ -183,4 +191,67 @@ test("a hosted choice says what it still needs, and never shows the key", () => 
   assert.equal(missing({ choice: "hosted", preset: "claude", key: "k" }), null);
   assert.equal(describeChoice({ choice: "hosted", preset: "claude", key: "secret" }).includes("secret"), false);
   assert.equal(describeChoice({ choice: "hosted", preset: "claude", key: "k" }), "Claude (Anthropic), model claude-opus-5-5");
+});
+
+/** A .tar.gz made here: plain files, a link and a folder, as llama.cpp's Mac archive has. */
+function tarGz(entries: { name: string; body?: string; type?: string; link?: string }[]): Buffer {
+  const blocks: Buffer[] = [];
+  for (const e of entries) {
+    const body = Buffer.from(e.body ?? "");
+    const h = Buffer.alloc(512);
+    h.write(e.name, 0, 100, "utf8");
+    h.write("0000755\0", 100);
+    h.write("0000000\0", 108);
+    h.write("0000000\0", 116);
+    h.write(body.length.toString(8).padStart(11, "0") + "\0", 124);
+    h.write("00000000000\0", 136);
+    h.write(e.type ?? "0", 156);
+    if (e.link) h.write(e.link, 157, 100);
+    h.write("ustar\0", 257, "latin1");
+    h.write("00", 263);
+    h.fill(" ", 148, 156);
+    let sum = 0;
+    for (const b of h) sum += b;
+    h.write(sum.toString(8).padStart(6, "0") + "\0 ", 148, "latin1");
+    blocks.push(h, body, Buffer.alloc((512 - (body.length % 512)) % 512));
+  }
+  blocks.push(Buffer.alloc(1024));
+  return gzipSync(Buffer.concat(blocks));
+}
+
+test("a .tar.gz is read: plain files only, and no name that reaches outside its folder", () => {
+  const data = tarGz([
+    { name: "llama-b1/", type: "5" },
+    { name: "llama-b1/llama-server", body: "server" },
+    { name: "llama-b1/libggml.1.0.0.dylib", body: "lib" },
+    { name: "llama-b1/libggml.1.dylib", type: "2", link: "libggml.1.0.0.dylib" },
+    { name: "../outside", body: "no" },
+  ]);
+  const found = readTarGz(data);
+  assert.deepEqual(found.map((e) => e.name), ["llama-b1/llama-server", "llama-b1/libggml.1.0.0.dylib"]);
+  assert.equal(found[0].read().toString(), "server");
+  assert.throws(() => readTarGz(Buffer.from("not a tar")), /not a \.tar\.gz/);
+});
+
+test("on a Mac the AI runtime comes from its own archive, with its libraries under their short names", () => {
+  const pinned = JSON.parse(readFileSync(join(ROOT_DIR, "tools", "local-ai.json"), "utf8")) as LocalAiManifest;
+  const mac = forThisComputer(pinned, "darwin");
+  const win = forThisComputer(pinned, "win32");
+  assert.equal(mac.runtime.tar, "llama-b12359-bin-macos-arm64.tar.gz");
+  assert.ok(mac.files.some((f) => f.path === mac.runtime.tar) && !mac.files.some((f) => f.path.endsWith(".zip")), "a Mac downloads only its own runtime");
+  assert.ok(win.files.some((f) => f.path === win.runtime.zip) && !win.files.some((f) => f.path.endsWith(".tar.gz")), "Windows downloads only its own runtime");
+  const dir = mkdtempSync(join(tmpdir(), "studio-ai-"));
+  try {
+    writeFileSync(join(dir, "r.tar.gz"), tarGz([
+      { name: "b1/llama-server", body: "server" },
+      { name: "b1/libggml.1.0.0.dylib", body: "lib" },
+      { name: "b1/libggml.1.dylib", type: "2", link: "libggml.1.0.0.dylib" },
+      { name: "b1/llama-cli", body: "not kept" },
+    ]));
+    const m = { ...mac, runtime: { tar: "r.tar.gz", server: "llama-server", keep: ["llama-server"], rename: { "libggml.1.0.0.dylib": "libggml.1.dylib" } } };
+    assert.deepEqual(unpackRuntime(m, dir).sort(), ["libggml.1.dylib", "llama-server"]);
+    assert.equal(readFileSync(join(dir, "runtime", "libggml.1.dylib"), "utf8"), "lib");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
