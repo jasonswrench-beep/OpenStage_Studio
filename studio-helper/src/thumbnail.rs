@@ -6,7 +6,7 @@
 
 use crate::{arg, assemble::blur_box, pngio, say};
 use openstage_capture_project::EditAlign;
-use openstage_capture_render::{Canvas, PixelRect, Rgb, SourceRect, TextRenderer, TextRequest};
+use openstage_capture_render::{Canvas, PixelRect, Rgb, SourceRect, TextRequest};
 use serde::Deserialize;
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -38,22 +38,6 @@ struct Plan {
     mark: Option<String>,
 }
 
-fn text_renderer() -> Box<dyn TextRenderer> {
-    #[cfg(windows)]
-    {
-        Box::new(openstage_capture_windows::WindowsText)
-    }
-    #[cfg(not(windows))]
-    {
-        struct NoText;
-        impl TextRenderer for NoText {
-            fn draw(&self, _: &mut Canvas, _: &TextRequest) -> Result<openstage_capture_render::TextFit, String> {
-                Err("Text is drawn only on Windows.".into())
-            }
-        }
-        Box::new(NoText)
-    }
-}
 
 fn req(text: &str, x: i32, y: i32, w: i32, h: i32, font: f32, bold: bool, color: Rgb) -> TextRequest {
     let pad = openstage_capture_render::padding(font);
@@ -71,7 +55,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let bg = Rgb::parse(&plan.background).map_err(|_| format!("\"{}\" is not a colour.", plan.background))?;
     let accent = Rgb::parse(&plan.accent).map_err(|_| format!("\"{}\" is not a colour.", plan.accent))?;
     let fg = Rgb::parse(&plan.color).map_err(|_| format!("\"{}\" is not a colour.", plan.color))?;
-    let text = text_renderer();
+    let text = crate::assemble::text_renderer();
     let spectrum = crate::brand::spectrum_of(&plan.spectrum);
     let mut c = Canvas::new(w, h);
     c.clear(bg);

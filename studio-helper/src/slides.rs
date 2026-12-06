@@ -51,22 +51,6 @@ pub struct Slide {
     pub total: u32,
 }
 
-fn text_renderer() -> Box<dyn TextRenderer> {
-    #[cfg(windows)]
-    {
-        Box::new(openstage_capture_windows::WindowsText)
-    }
-    #[cfg(not(windows))]
-    {
-        struct NoText;
-        impl TextRenderer for NoText {
-            fn draw(&self, _: &mut Canvas, _: &TextRequest) -> Result<openstage_capture_render::TextFit, String> {
-                Err("Text is drawn only on Windows.".into())
-            }
-        }
-        Box::new(NoText)
-    }
-}
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let plan_path = arg(args, "--plan").ok_or("Say which plan to draw: --plan <file>.")?;
@@ -74,7 +58,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let plan: SlidePlan = serde_json::from_str(&text).map_err(|e| format!("The slide plan is not right: {e}"))?;
     let out = PathBuf::from(&plan.out);
     std::fs::create_dir_all(&out).map_err(|e| format!("Could not make the folder {}: {e}", out.display()))?;
-    let renderer = text_renderer();
+    let renderer = crate::assemble::text_renderer();
     let mut files = Vec::new();
     for slide in &plan.slides {
         let canvas = draw_slide(slide, &plan.style, plan.width, plan.height, renderer.as_ref())?;

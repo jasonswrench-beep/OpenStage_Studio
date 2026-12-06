@@ -153,14 +153,170 @@ pub fn run(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(windows))]
+/// On a Mac: Apple's Vision text recognition (part of macOS; nothing to download or licence), at its accurate level and
+/// without its language correction, so a name is read as it is written and never "corrected" into a word. The answer has
+/// the same shape as on Windows: every line and word, with where it is in pixels of the picture.
+#[cfg(target_os = "macos")]
+pub fn run(args: &[String]) -> Result<(), String> {
+    let file = arg(args, "--jobs").ok_or("Say which jobs file to read, with --jobs.")?;
+    let jobs: Jobs = serde_json::from_slice(&std::fs::read(&file).map_err(|e| format!("Could not read {file}: {e}"))?)
+        .map_err(|e| format!("The jobs file {file} is not right: {e}"))?;
+    let language = jobs.language.clone().unwrap_or_else(|| "en-US".into());
+    // Vision reads small text better larger, as Windows' reader does; it takes pictures far larger than 1080p.
+    let largest = 4096u32;
+    say(serde_json::json!({ "event": "reader", "language": language, "largest": largest }));
+
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(1, 6);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let done = std::sync::atomic::AtomicUsize::new(0);
+    let results: std::sync::Mutex<Vec<Option<serde_json::Value>>> = std::sync::Mutex::new(vec![None; jobs.pictures.len()]);
+    std::thread::scope(|scope| -> Result<(), String> {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| -> Result<(), String> {
+                    loop {
+                        let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        let Some(picture) = jobs.pictures.get(i) else { return Ok(()) };
+                        let (w, h, bgra) = read_png(&picture.file)?;
+                        let by = (1..=3).rev().find(|k| w * k <= largest && h * k <= largest).unwrap_or(1);
+                        let (bw, bh, big) = enlarge(w, h, &bgra, by);
+                        let lines = objc2::rc::autoreleasepool(|_| mac::read(bw, bh, &big, w, h, &language))
+                            .map_err(|e| format!("Could not read the text in {}: {e}", picture.file.display()))?;
+                        results.lock().map_err(|_| "A reader failed.".to_string())?[i] = Some(lines);
+                        let n = done.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                        say(serde_json::json!({ "event": "progress", "done": n, "of": jobs.pictures.len() }));
+                    }
+                })
+            })
+            .collect();
+        for w in workers {
+            w.join().map_err(|_| "A reader stopped unexpectedly.".to_string())??;
+        }
+        Ok(())
+    })?;
+    let mut found = serde_json::Map::new();
+    for (picture, lines) in jobs.pictures.iter().zip(results.into_inner().map_err(|_| "A reader failed.".to_string())?) {
+        found.insert(picture.id.clone(), lines.unwrap_or(serde_json::Value::Array(vec![])));
+    }
+    std::fs::write(&jobs.out, serde_json::to_vec(&serde_json::json!({ "language": language, "pictures": found })).map_err(|e| e.to_string())?)
+        .map_err(|e| format!("Could not save {}: {e}", jobs.out.display()))?;
+    say(serde_json::json!({ "event": "read", "pictures": jobs.pictures.len(), "language": language }));
+    Ok(())
+}
+
+/// Where the words of a line start and end, in the UTF-16 units the Mac counts a string in: one range a word, a word being
+/// what lies between spaces.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn word_ranges(line: &str) -> Vec<(String, usize, usize)> {
+    let mut out = Vec::new();
+    let mut at = 0usize;
+    let mut word = String::new();
+    let mut start = 0usize;
+    for ch in line.chars() {
+        if ch.is_whitespace() {
+            if !word.is_empty() {
+                out.push((std::mem::take(&mut word), start, at - start));
+            }
+        } else {
+            if word.is_empty() {
+                start = at;
+            }
+            word.push(ch);
+        }
+        at += ch.len_utf16();
+    }
+    if !word.is_empty() {
+        out.push((word, start, at - start));
+    }
+    out
+}
+
+/// A box Vision gives (a share of the picture, measured from its bottom left) in pixels of a `w` by `h` picture, from its top
+/// left: left, top, width, height.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn to_pixels(x: f64, y: f64, bw: f64, bh: f64, w: u32, h: u32) -> [f64; 4] {
+    let (w, h) = (w as f64, h as f64);
+    [(x * w).round(), ((1.0 - y - bh) * h).round(), (bw * w).round(), (bh * h).round()]
+}
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use super::{to_pixels, word_ranges};
+    use objc2::rc::Retained;
+    use objc2::AnyThread;
+    use objc2_core_graphics::{CGBitmapContextCreate, CGBitmapContextCreateImage, CGColorSpace, CGImageAlphaInfo, CGImageByteOrderInfo};
+    use objc2_foundation::{NSArray, NSDictionary, NSRange, NSString};
+    use objc2_vision::{VNImageRequestHandler, VNRecognizeTextRequest, VNRequest, VNRequestTextRecognitionLevel};
+
+    /// The lines and words in a `bw` by `bh` picture (blue, green, red, alpha), placed in pixels of the `w` by `h` original.
+    pub fn read(bw: u32, bh: u32, bgra: &[u8], w: u32, h: u32, language: &str) -> Result<serde_json::Value, String> {
+        let mut pixels = bgra.to_vec();
+        let space = CGColorSpace::new_device_rgb().ok_or("the Mac would not make a picture")?;
+        let info = CGImageAlphaInfo::NoneSkipFirst.0 | CGImageByteOrderInfo::Order32Little.0;
+        // SAFETY: `pixels` is bw * bh * 4 bytes, kept until the image has been made (which copies them).
+        let context = unsafe { CGBitmapContextCreate(pixels.as_mut_ptr().cast(), bw as usize, bh as usize, 8, bw as usize * 4, Some(&space), info) }
+            .ok_or("the Mac would not take the picture")?;
+        let image = CGBitmapContextCreateImage(Some(&context)).ok_or("the Mac would not make a picture")?;
+        drop(context);
+
+        let request = VNRecognizeTextRequest::new();
+        request.setRecognitionLevel(VNRequestTextRecognitionLevel::Accurate);
+        request.setUsesLanguageCorrection(false);
+        request.setRecognitionLanguages(&NSArray::from_retained_slice(&[NSString::from_str(language)]));
+        let options = NSDictionary::new();
+        let handler = unsafe { VNImageRequestHandler::initWithCGImage_options(VNImageRequestHandler::alloc(), &image, &options) };
+        let as_request: Retained<VNRequest> = Retained::into_super(Retained::into_super(request.clone()));
+        handler.performRequests_error(&NSArray::from_retained_slice(&[as_request])).map_err(|e| e.localizedDescription().to_string())?;
+
+        let mut lines = Vec::new();
+        for observation in request.results().map(|r| r.to_vec()).unwrap_or_default() {
+            let Some(text) = observation.topCandidates(1).firstObject() else { continue };
+            let line = text.string().to_string();
+            let b = unsafe { observation.boundingBox() };
+            let rect = to_pixels(b.origin.x, b.origin.y, b.size.width, b.size.height, w, h);
+            let mut words = Vec::new();
+            for (word, start, len) in word_ranges(&line) {
+                let at = unsafe { text.boundingBoxForRange_error(NSRange::new(start, len)) };
+                let r = match at {
+                    Ok(o) => {
+                        let b = unsafe { o.boundingBox() };
+                        to_pixels(b.origin.x, b.origin.y, b.size.width, b.size.height, w, h)
+                    }
+                    Err(_) => rect,
+                };
+                words.push(serde_json::json!({ "text": word, "rect": r }));
+            }
+            if words.is_empty() {
+                continue;
+            }
+            lines.push(serde_json::json!({ "text": line, "rect": rect, "words": words }));
+        }
+        Ok(serde_json::Value::Array(lines))
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn run(_args: &[String]) -> Result<(), String> {
-    Err("Reading text in pictures needs Windows.".into())
+    Err("Reading text in pictures needs Windows or a Mac.".into())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::enlarge;
+    use super::{enlarge, to_pixels, word_ranges};
+
+    #[test]
+    fn words_are_found_where_the_mac_counts_them() {
+        assert_eq!(word_ranges("  Save  lesson"), vec![("Save".into(), 2, 4), ("lesson".into(), 8, 6)]);
+        // One letter outside the first plane of Unicode counts as two units on the Mac.
+        assert_eq!(word_ranges("\u{1F600} ok"), vec![("\u{1F600}".into(), 0, 2), ("ok".into(), 3, 2)]);
+        assert!(word_ranges("   ").is_empty());
+    }
+
+    #[test]
+    fn a_box_from_the_bottom_left_is_placed_from_the_top_left() {
+        assert_eq!(to_pixels(0.5, 0.0, 0.25, 0.5, 100, 200), [50.0, 100.0, 25.0, 100.0]);
+        assert_eq!(to_pixels(0.0, 0.9, 1.0, 0.1, 1920, 1080), [0.0, 0.0, 1920.0, 108.0]);
+    }
 
     #[test]
     fn enlarging_keeps_flat_colour_and_doubles_the_size() {

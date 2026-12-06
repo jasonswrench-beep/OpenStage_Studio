@@ -179,18 +179,22 @@ pub fn run(args: &[String]) -> Result<(), String> {
     assemble(&plan, &base, &out)
 }
 
-/// The text drawing: Windows' own on Windows.
-fn text_renderer() -> Box<dyn TextRenderer> {
+/// The text drawing: the system's own (DirectWrite on Windows, Core Text on a Mac, both from the shared core).
+pub fn text_renderer() -> Box<dyn TextRenderer> {
     #[cfg(windows)]
     {
         Box::new(openstage_capture_windows::WindowsText)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        Box::new(openstage_capture_windows::MacText)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         struct NoText;
         impl TextRenderer for NoText {
             fn draw(&self, _: &mut Canvas, _: &TextRequest) -> Result<openstage_capture_render::TextFit, String> {
-                Err("Text is drawn only on Windows.".into())
+                Err("Text is drawn only on Windows and on a Mac.".into())
             }
         }
         Box::new(NoText)
@@ -569,17 +573,11 @@ pub fn card_preview(args: &[String]) -> Result<(), String> {
     let out = PathBuf::from(arg(args, "--out").ok_or("Say where the picture goes with --out.")?);
     let card: Card = serde_json::from_slice(&std::fs::read(&file).map_err(|e| format!("Could not read {file}: {e}"))?)
         .map_err(|e| format!("The card in {file} is not right: {e}"))?;
-    #[cfg(windows)]
-    let text: Box<dyn TextRenderer> = Box::new(openstage_capture_windows::WindowsText);
-    #[cfg(not(windows))]
-    return Err("Text is drawn only on Windows.".into());
-    #[cfg(windows)]
-    {
-        let c = draw_card(&card, 1920, 1080, text.as_ref())?;
-        pngio::write_png(&out, 1920, 1080, &c.bgra)?;
-        say(json!({ "event": "card", "file": out.display().to_string() }));
-        Ok(())
-    }
+    let text = text_renderer();
+    let c = draw_card(&card, 1920, 1080, text.as_ref())?;
+    pngio::write_png(&out, 1920, 1080, &c.bgra)?;
+    say(json!({ "event": "card", "file": out.display().to_string() }));
+    Ok(())
 }
 
 /// A title or end card: the product in the accent colour, the title large, and up to three lines under it.

@@ -47,6 +47,7 @@ pub fn bar(c: &mut Canvas, rect: PixelRect, spectrum: Option<&[Rgb]>, accent: Rg
 /// Whether the mark may be read: a full path on one of this computer's own drives, with no step up (`..`). A network path
 /// (`\\server\share\...`, `//server/...`, a drive mapped to a share) or a device path is refused before anything opens it, so
 /// making a video never contacts another computer for a mark, which could offer it the person's Windows sign-in.
+#[cfg(windows)]
 pub fn check_mark_path(file: &Path) -> Result<(), String> {
     use std::path::{Component, Prefix};
     let refuse = || Err(format!("The product's mark must be a picture on this computer, in the project's folder or the work folder; {} is not, so it was not read.", file.display()));
@@ -71,6 +72,26 @@ pub fn check_mark_path(file: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The same rule elsewhere: a full path (from `/`) with no step up, on one of this computer's own disks. A mounted server
+/// (`/Volumes/<share>` from a network) is refused, so making a video never contacts another computer for a mark.
+#[cfg(not(windows))]
+pub fn check_mark_path(file: &Path) -> Result<(), String> {
+    use std::path::Component;
+    let refuse = || Err(format!("The product's mark must be a picture on this computer, in the project's folder or the work folder; {} is not, so it was not read.", file.display()));
+    if file.to_string_lossy().starts_with("//") {
+        return refuse();
+    }
+    let mut parts = file.components();
+    if !matches!(parts.next(), Some(Component::RootDir)) || parts.any(|c| matches!(c, Component::ParentDir)) {
+        return refuse();
+    }
+    #[cfg(target_os = "macos")]
+    if !crate::mac::on_this_computer(file) {
+        return refuse();
+    }
+    Ok(())
+}
+
 /// Whether a drive letter is one of this computer's own drives, not a mapped network share.
 #[cfg(windows)]
 fn local_drive(letter: u8) -> bool {
@@ -81,11 +102,6 @@ fn local_drive(letter: u8) -> bool {
     let root: Vec<u16> = format!("{}:\\", letter as char).encode_utf16().chain(Some(0)).collect();
     let kind = unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) };
     kind != DRIVE_REMOTE && kind != DRIVE_NO_ROOT_DIR
-}
-
-#[cfg(not(windows))]
-fn local_drive(_letter: u8) -> bool {
-    true
 }
 
 /// Draws the mark from `file` (a PNG) `height` pixels tall with its top left at (`x`, `y`), keeping its shape. Returns its width.

@@ -51,9 +51,34 @@ fn convert(data: &[u8], protect: bool) -> Result<Vec<u8>, String> {
     }
 }
 
-#[cfg(not(windows))]
+/// On a Mac the key itself goes into the person's login Keychain (a generic password of the service `org.openstage.studio`,
+/// under a new random account name each time), and what is kept on disk is only that name, after `MAC_MARK`. The Keychain
+/// keeps it encrypted for this person, as Windows' Data Protection does, and only this signed helper may read it back.
+#[cfg(target_os = "macos")]
+const MAC_MARK: &[u8] = b"mac-keychain:";
+#[cfg(target_os = "macos")]
+const KEYCHAIN_SERVICE: &str = "org.openstage.studio";
+
+#[cfg(target_os = "macos")]
+fn convert(data: &[u8], protect: bool) -> Result<Vec<u8>, String> {
+    use security_framework::passwords::{get_generic_password, set_generic_password};
+    if protect {
+        let mut random = [0u8; 16];
+        std::fs::File::open("/dev/urandom")
+            .and_then(|mut f| f.read_exact(&mut random))
+            .map_err(|e| format!("The Mac gave no random numbers: {e}"))?;
+        let account = format!("ai-key-{}", to_hex(&random));
+        set_generic_password(KEYCHAIN_SERVICE, &account, data).map_err(|e| format!("The Mac's Keychain would not keep the key: {e}"))?;
+        Ok([MAC_MARK, account.as_bytes()].concat())
+    } else {
+        let account = data.strip_prefix(MAC_MARK).and_then(|a| std::str::from_utf8(a).ok()).ok_or("That is not a protected key.")?;
+        get_generic_password(KEYCHAIN_SERVICE, account).map_err(|e| format!("The Mac's Keychain would not give the key back: {e}"))
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn convert(_data: &[u8], _protect: bool) -> Result<Vec<u8>, String> {
-    Err("Protecting a key needs Windows.".into())
+    Err("Protecting a key needs Windows or a Mac.".into())
 }
 
 pub fn protect() -> Result<(), String> {

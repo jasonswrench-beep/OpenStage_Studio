@@ -30,6 +30,8 @@ mod brand;
 mod compare;
 mod gpu_pack;
 mod kokoro;
+#[cfg(target_os = "macos")]
+mod mac;
 mod ocr;
 mod pointer;
 mod pngio;

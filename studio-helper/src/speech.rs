@@ -169,7 +169,100 @@ mod imp {
     }
 }
 
-#[cfg(not(windows))]
+/// On a Mac: the Mac's own voices (System Settings, Accessibility, Spoken Content), through its `say` tool, which writes the
+/// sound straight to a WAV file. A script's `windows` engine means "this computer's own voices" here, so a script written on
+/// Windows still makes a video on a Mac (with a Mac voice). Nothing is downloaded and nothing is sent anywhere.
+#[cfg(target_os = "macos")]
+mod imp {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    const SAY: &str = "/usr/bin/say";
+    /// The Mac's usual speaking rate, in words a minute, which a rate of 1 keeps.
+    const WORDS_A_MINUTE: f64 = 175.0;
+
+    pub fn voices() -> Result<Vec<(String, String, bool)>, String> {
+        let out = Command::new(SAY).args(["-v", "?"]).output().map_err(|e| format!("The Mac's voices could not be listed: {e}"))?;
+        if !out.status.success() {
+            return Err("The Mac's voices could not be listed.".into());
+        }
+        Ok(super::parse_mac_voices(&String::from_utf8_lossy(&out.stdout)).into_iter().map(|(n, l)| (n, l, false)).collect())
+    }
+
+    pub struct Speaker {
+        voice: Option<String>,
+        rate: Option<u32>,
+        name: String,
+    }
+
+    impl Speaker {
+        /// `voice` is `default` (the voice chosen in System Settings) or part of a voice's name (capital letters do not matter).
+        pub fn new(voice: &str, rate: f64) -> Result<Self, String> {
+            let voice = if voice.eq_ignore_ascii_case("default") || voice.trim().is_empty() {
+                None
+            } else {
+                let wanted = voice.to_lowercase();
+                let all = voices()?;
+                let found = all
+                    .iter()
+                    .find(|(n, _, _)| n.to_lowercase() == wanted)
+                    .or_else(|| all.iter().find(|(n, _, _)| n.to_lowercase().contains(&wanted)))
+                    .ok_or_else(|| format!("No voice on this Mac is called \"{voice}\". The voices are listed by the voices command."))?;
+                Some(found.0.clone())
+            };
+            let rate = ((rate - 1.0).abs() > 1e-6).then(|| (WORDS_A_MINUTE * rate).round() as u32);
+            let name = voice.clone().unwrap_or_else(|| "the Mac's own voice".into());
+            Ok(Self { voice, rate, name })
+        }
+
+        pub fn name(&self) -> &str {
+            &self.name
+        }
+
+        /// The sound of `text`, as the bytes of a WAV file (16-bit, one channel, 24,000 samples a second).
+        pub fn speak(&self, text: &str) -> Result<Vec<u8>, String> {
+            let dir = std::env::temp_dir().join(format!("studio-say-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).map_err(|e| format!("Could not make {}: {e}", dir.display()))?;
+            let file = dir.join("line.wav");
+            let mut cmd = Command::new(SAY);
+            if let Some(v) = &self.voice {
+                cmd.args(["-v", v]);
+            }
+            if let Some(r) = self.rate {
+                cmd.args(["-r", &r.to_string()]);
+            }
+            // The words go in on standard input, so nothing in them can be taken for a setting.
+            cmd.args(["--file-format=WAVE", "--data-format=LEI16@24000", "-o"]).arg(&file).args(["-f", "-"]);
+            let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().map_err(|e| format!("The Mac could not speak: {e}"))?;
+            child.stdin.take().ok_or("The Mac could not speak.")?.write_all(text.as_bytes()).map_err(|e| format!("The Mac could not speak: {e}"))?;
+            let out = child.wait_with_output().map_err(|e| format!("The Mac could not speak: {e}"))?;
+            if !out.status.success() {
+                return Err(format!("The Mac could not speak \"{text}\": {}", String::from_utf8_lossy(&out.stderr).trim()));
+            }
+            let wav = std::fs::read(&file).map_err(|e| format!("The Mac's speech could not be read: {e}"))?;
+            let _ = std::fs::remove_dir_all(&dir);
+            Ok(wav)
+        }
+    }
+}
+
+/// The voices in what `say -v ?` prints: one a line, its name (which may hold spaces and brackets), its language such as
+/// `en_US`, then `#` and a sample sentence. The language is given as `en-US`, as Windows gives it.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn parse_mac_voices(listing: &str) -> Vec<(String, String)> {
+    listing
+        .lines()
+        .filter_map(|line| {
+            let before = line.split('#').next()?.trim_end();
+            let (name, lang) = before.rsplit_once(char::is_whitespace)?;
+            let ok = lang.len() >= 4 && lang.contains('_') && lang.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+            ok.then(|| (name.trim().to_string(), lang.replace('_', "-")))
+        })
+        .filter(|(n, _)| !n.is_empty())
+        .collect()
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 mod imp {
     pub fn voices() -> Result<Vec<(String, String, bool)>, String> {
         Err("Windows voices are only on Windows.".into())
@@ -185,5 +278,25 @@ mod imp {
         pub fn speak(&self, _: &str) -> Result<Vec<u8>, String> {
             Err("Windows voices are only on Windows.".into())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_mac_voices;
+
+    #[test]
+    fn the_macs_list_of_voices_is_read() {
+        let listing = concat!(
+            "Albert              en_US    # Hello! My name is Albert.\n",
+            "Eddy (English (UK)) en_GB    # Hello! My name is Eddy.\n",
+            "Amélie              fr_CA    # Bonjour, je m'appelle Amélie.\n",
+            "\n",
+            "not a voice\n",
+        );
+        assert_eq!(
+            parse_mac_voices(listing),
+            vec![("Albert".into(), "en-US".into()), ("Eddy (English (UK))".into(), "en-GB".into()), ("Amélie".into(), "fr-CA".into())]
+        );
     }
 }

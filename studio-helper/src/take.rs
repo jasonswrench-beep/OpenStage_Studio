@@ -209,7 +209,12 @@ fn window_rect(handle: isize) -> Option<(i32, i32, i32, i32)> {
     Some((r.left, r.top, r.right, r.bottom))
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn window_rect(handle: isize) -> Option<(i32, i32, i32, i32)> {
+    crate::mac::window_rect(handle as u32)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn window_rect(_: isize) -> Option<(i32, i32, i32, i32)> {
     None
 }
@@ -223,7 +228,12 @@ fn shown(handle: isize) -> bool {
     unsafe { IsWindow(Some(h)).as_bool() && IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn shown(handle: isize) -> bool {
+    crate::mac::window_shown(handle as u32)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn shown(_: isize) -> bool {
     true
 }

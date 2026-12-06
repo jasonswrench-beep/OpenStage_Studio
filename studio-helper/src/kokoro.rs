@@ -241,6 +241,9 @@ fn session_on(model: &Path, device: Device) -> Result<Session, String> {
     let builder = builder.with_intra_threads(1).map_err(|e| e.to_string())?;
     let builder = builder.with_inter_threads(1).map_err(|e| e.to_string())?;
     let mut builder = match device {
+        #[cfg(not(windows))]
+        Device::Cuda | Device::DirectMl => return Err("A graphics card voice is only on Windows; the voice runs on the processor here.".into()),
+        #[cfg(windows)]
         Device::Cuda => {
             let refused = cuda_libraries();
             let b = builder.with_deterministic_compute(true).map_err(|e| e.to_string())?;
@@ -250,6 +253,7 @@ fn session_on(model: &Path, device: Device) -> Result<Session, String> {
                 None => e.to_string(),
             })?
         }
+        #[cfg(windows)]
         Device::DirectMl => {
             let b = builder.with_memory_pattern(false).map_err(|e| e.to_string())?;
             let b = b.with_parallel_execution(false).map_err(|e| e.to_string())?;
