@@ -225,17 +225,21 @@ async function main(argv) {
   for (const name of ["TAURI_SIGNING_PRIVATE_KEY", "TAURI_SIGNING_PRIVATE_KEY_PATH", "TAURI_SIGNING_PRIVATE_KEY_PASSWORD"]) delete env[name];
   run(process.execPath, tauri, { cwd: ROOT, env });
   const app = appPath();
-  const { namingUserFolder } = await import("./build-installer.mjs");
-  const named = namingUserFolder([join(app, "Contents", "MacOS", "openstage-studio"), join(app, "Contents", "MacOS", "studio-helper"), join(TAURI, "engine", "engine.mjs")]);
-  if (named.length) {
-    const home = homedir().toLowerCase();
-    for (const file of named) {
-      const text = readFileSync(file).toString("latin1");
-      const at = text.toLowerCase().indexOf(home);
-      if (at >= 0) say(`  in ${relative(ROOT, file)}: ${JSON.stringify(text.slice(Math.max(0, at - 40), at + 160).replace(/[^\x20-\x7e]/g, "."))}`);
+  // Every place a program or the engine names this computer's user folder, as text. One is allowed: ONNX Runtime's library
+  // (the voice) carries the source paths of the computer it was built on, which is also a GitHub Mac whose user is "runner",
+  // so on GitHub's Mac those paths look like ours. They are the library's own, the same on every computer that builds Studio.
+  const home = homedir();
+  const theirs = [`${home}/work/ort-artifacts/`];
+  const named = [];
+  for (const file of [join(app, "Contents", "MacOS", "openstage-studio"), join(app, "Contents", "MacOS", "studio-helper"), join(TAURI, "engine", "engine.mjs")]) {
+    const text = readFileSync(file).toString("latin1");
+    for (let at = text.indexOf(home); at >= 0; at = text.indexOf(home, at + 1)) {
+      if (theirs.some((t) => text.startsWith(t, at))) continue;
+      named.push(`${relative(ROOT, file)}: ${JSON.stringify(text.slice(Math.max(0, at - 40), at + 160).replace(/[^ -~]/g, "."))}`);
+      break;
     }
-    fail(`these name this computer's user folder: ${named.join(", ")}`);
   }
+  if (named.length) fail(`these name this computer's user folder:\n  ${named.join("\n  ")}`);
   say("  neither program, nor the engine, names this computer's user folder");
   checkApp(app, sign);
   say(`\nBuilt ${app}`);
