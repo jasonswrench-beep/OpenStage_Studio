@@ -621,6 +621,12 @@ async function perform(command: Command, options: DemoHookOptions): Promise<unkn
       for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) {
         const down = type.endsWith("down");
         const event = { ...init, buttons: down ? 1 : 0, ...(type.startsWith("pointer") ? { pressure: down ? 0.5 : 0 } : {}) };
+        // On a Mac the web engine opens a drop-down list's own menu on a mouse press, even a made-up one; that menu is the
+        // system's, drawn outside the page with its own fade, so no two pictures of it are alike, and it holds the page until
+        // it closes. The press still reaches the program, without that default. Windows' web engine opens nothing here.
+        if (type === "mousedown" && isSelect(el) && /Mac/.test(view.navigator.platform)) {
+          el.addEventListener("mousedown", (e) => e.preventDefault(), { once: true });
+        }
         el.dispatchEvent(new (type.startsWith("pointer") ? view.PointerEvent : view.MouseEvent)(type, event));
         if (type === "mousedown" && range) {
           const selection = view.getSelection();
