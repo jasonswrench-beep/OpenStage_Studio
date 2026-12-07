@@ -1,0 +1,10 @@
+OpenStage Studio 1.0.2
+
+New:
+- OpenStage Studio for Apple silicon Macs (macOS 13.4 or later), as a signed and notarized disk image beside the Windows setup.
+
+For Windows:
+- Nothing you use changes. Studio is built on the newer shared OpenStage core, which adds the Mac.
+
+Your work, settings and downloads stay where they are.
+Full notes: https://github.com/jasonswrench-beep/OpenStage_Studio/releases/tag/v1.0.2

@@ -56,11 +56,14 @@ published without the owner's yes.
    It writes `src-tauri/target/release-files/OpenStage-Studio-<release>-Setup.exe` and its `.sha256.txt`, and (with
    `--updates`) the setup's update signature (`.sig`) and `latest.json`.
 4. Run `Test Installed App.bat` on the signed setup.
-5. Make the release with exactly those two files, on the tag pushed in step 2, titled "OpenStage Studio X.Y.Z" (an
+   The Mac's disk image (from 1.0.2) is built by GitHub's Mac from the same tag: Actions > Mac app > Run workflow, with
+   the tag typed in (`docs/mac.md`). It makes the release as a draft if there is none and attaches
+   `OpenStage-Studio-<release>-mac-apple-silicon.dmg` and its `.sha256`, signed with the Developer ID and notarized.
+5. Make the release with exactly those two files (four with the Mac's two), on the tag pushed in step 2, titled "OpenStage Studio X.Y.Z" (an
    alpha or beta is a pre-release, titled "OpenStage Studio X.Y.Z alpha N"), with notes in plain words and no em dashes:
    what changed, who signed it, the SHA-256, what has NOT been tried, and the commit.
 6. Check the release: the tag points at the commit, GitHub's own SHA-256 of the setup is the one computed, there are
-   exactly two files, it is published (as a pre-release, for an alpha or beta), and a downloaded copy is signed.
+   exactly two files (four with the Mac's), it is published (as a pre-release, for an alpha or beta), and a downloaded copy is signed.
 7. Publish the update feed: `latest.json` replaces the one on the `update-feed` release (`docs/updates.md`), so Check for
    updates offers the new version.
 

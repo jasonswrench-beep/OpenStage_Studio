@@ -7,7 +7,7 @@ First built on 2026-11-15. Before this, Studio ran only from the repository, thr
 One setup file, `OpenStage-Studio-<release>-Setup.exe`, that installs Studio for the person who runs it, with no
 administrator rights, into `%LOCALAPPDATA%\OpenStage Studio`, with a Start menu entry and an entry in Add or Remove
 Programs. `<setup> /S` does the same without asking anything. The first release was `0.1.0-alpha.1`; the current one is
-`1.0.1` (`RELEASE` in `tools/build-installer.mjs`). The version in `tauri.conf.json`, `package.json`, `package-lock.json`,
+`1.0.2` (`RELEASE` in `tools/build-installer.mjs`). The version in `tauri.conf.json`, `package.json`, `package-lock.json`,
 the `Cargo.toml` files and the connector's `serverInfo` (`src/connector/server.ts`) is the release without its alpha or
 beta part; change them together (`tests/installer.test.ts` checks they agree). From 1.0.1 an installed Studio can
 update itself when the person asks, with Check for updates on the Settings page (`docs/updates.md`).
@@ -92,7 +92,9 @@ A release is signed on the publisher's computer and published only with the owne
   81d41989e3de3093 until the engine update, a142ffff977482cd on 2026-11-27, and 4bf7f41e0a77e4ea on 2026-11-28. The last
   three are all with engine 158.0.4370.45 (on 2026-11-28 from the code before the GPU Voice Pack check as well as after
   it), so something else on the computer changes the fingerprint from day to day; the cause is not known yet. Compare a
-  change against the code before it on the same day, not against the fingerprint written here.
+  change against the code before it on the same day, not against the fingerprint written here. On 2026-12-06 (1.0.2)
+  it was 4bf7f41e0a77e4ea again, with the tick box's focus ring showing; a Mac gives its own
+  (c1ddb3260a6069b6 on GitHub's Mac that day), never the same as Windows'.
 - **A browser engine update can change the fingerprint.** After the engine updated (158.0.4370.33 on 2026-11-20, .45 on
   2026-11-25) the example gave a new fingerprint, the same from the code before and after the security fixes of
   2026-11-24, and every picture of the take alike in both. A new fingerprint with an engine update is expected; check that
